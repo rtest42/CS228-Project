@@ -76,43 +76,26 @@ mvn dependency:copy-dependencies
 
 ## Pipeline
 
-All commands run from the project root. The classpath below assumes the Maven layout from step 3 of the setup.
+All commands run from the project root. They assume you've done `mvn compile` and `mvn dependency:copy-dependencies`.
 
-### 1. Import the clean dataset
+### Windows (PowerShell)
 
-```
-java -cp "target\classes;target\dependency\*" edu.sjsu.cs228.fingerprint.FingerprintImporter `
-    --dataset CASIA-FingerprintV5 --path "data\CASIA-FingerprintV5(BMP)" --dpi 512
-```
+The script file is in [`scripts/run_pipeline.ps1/`](scripts/run_pipeline.ps1).
 
-> Re-importing under an existing dataset name silently skips existing rows with `ON CONFLICT DO NOTHING`. Delete old rows first for regenerating a degraded set.
-
-### 2. Generate degraded copies
-
-Only subjects 000-099 are degraded (4,000 images). This can be changed in `FingerprintEvaluator.java`; remove or modify `AND subject_id < '100'` at around line 35 and then recompile.
-
-Output goes to `data/CASIA-<type><level>/` with the same subfolders and filenames, written as lossless BMP.
-
-```
-java -cp "target\classes;target\dependency\*" edu.sjsu.cs228.fingerprint.DegradeCrop 80 60 50 40 30 20 10
-java -cp "target\classes;target\dependency\*" edu.sjsu.cs228.fingerprint.DegradeRandom window 80 60 50 40 30 20 10
-java -cp "target\classes;target\dependency\*" edu.sjsu.cs228.fingerprint.DegradeBlur 0.5 1 1.5 2 2.5 3 3.5 4
-java -cp "target\classes;target\dependency\*" edu.sjsu.cs228.fingerprint.DegradeRandom noise 5 10 20 30 40 50 60
+```powershell
+.\scripts\run_pipeline.ps1
+# if script execution is blocked:
+powershell -ExecutionPolicy Bypass -File scripts\run_pipeline.ps1
 ```
 
-> **Reproducibility**: random windows and noise are seeded from the image's relative path and the level, so reruns produce identical images regardless of thread scheduling.
+### macOS / Linux (bash or zsh)
 
-### 3. Import each degraded set
+The script file is in [`scripts/run_pipeline.sh/`](scripts/run_pipeline.sh).
 
-Use the same DPI (512) for every set, since none of these degradations changes pixel spacing:
-
-### 4. Evaluate
-
-### 5. Plot
-
-```python plot.py 40```
-
-> The argument is the match threshold (default 40). Outputs `summary.csv`, `curves.png`, and `det.png` in the [`results/`](results) folder.
+```bash
+chmod +x scripts/run_pipeline.sh
+./scripts/run_pipeline.sh
+```
 
 ## Evaluation protocol
 
