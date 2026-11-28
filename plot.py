@@ -25,11 +25,11 @@ def rates(g, i, t):
 
 def main():
     T = int(sys.argv[1]) if len(sys.argv) > 1 else 40   # match if score >= T
-    OUT = Path("data")
+    OUT = Path("results")
     OUT.mkdir(parents=True, exist_ok=True)
 
     data, clean = {}, None
-    for p in sorted(Path("results").glob("*.csv")):
+    for p in sorted(Path("results").glob("CASIA*.csv")):
         g, i = load(p)
         m = re.fullmatch(r"CASIA-(crop|rwin|blur|noise)([\d.]+)", p.stem)
         if m:
