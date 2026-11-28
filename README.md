@@ -80,17 +80,21 @@ All commands run from the project root. They assume you've done `mvn compile` an
 
 ### Windows (PowerShell)
 
-The script file is in [`scripts/run_pipeline.ps1/`](scripts/run_pipeline.ps1).
+The script file is in [`scripts/run_pipeline.ps1/`](scripts/run_pipeline.ps1). Run:
 
 ```powershell
 .\scripts\run_pipeline.ps1
-# if script execution is blocked:
+```
+
+If script execution is blocked:
+
+```powershell
 powershell -ExecutionPolicy Bypass -File scripts\run_pipeline.ps1
 ```
 
 ### macOS / Linux (bash or zsh)
 
-The script file is in [`scripts/run_pipeline.sh/`](scripts/run_pipeline.sh).
+The script file is in [`scripts/run_pipeline.sh/`](scripts/run_pipeline.sh). Run:
 
 ```bash
 chmod +x scripts/run_pipeline.sh
