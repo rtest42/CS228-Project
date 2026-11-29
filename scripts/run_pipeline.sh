@@ -37,7 +37,7 @@ mkdir -p logs
 
 # 4. Evaluate
 for n in CASIA-FingerprintV5 "${degraded[@]}"; do
-    run FingerprintEvaluator "$n" | tee "logs/$n.txt"
+    run FingerprintEvaluator "$n" | tee "logs/$n.log"
 done
 
 # 5. Plot (argument 40 = threshold)
