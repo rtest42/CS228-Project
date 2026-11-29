@@ -35,9 +35,11 @@ foreach ($n in $degraded) {
 # The importer arguments are `--dataset`, `--path`, `--dpi`, `--extensions` and `--pattern`.
 # The evaluator takes the dataset name as its only argument and writes `results/<dataset>.csv`.
 
+New-Item -ItemType Directory -Force logs | Out-Null
+
 # 4. Evaluate
 foreach ($n in @("CASIA-FingerprintV5") + $degraded) {
-    Run-Java FingerprintEvaluator $n
+    Run-Java FingerprintEvaluator $n | Tee-Object -FilePath "logs\$n.log"
 }
 
 # 5. Plot (argument 40 = threshold)

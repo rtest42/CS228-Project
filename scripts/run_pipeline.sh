@@ -33,9 +33,11 @@ done
 # The importer arguments are `--dataset`, `--path`, `--dpi`, `--extensions` and `--pattern`.
 # The evaluator takes the dataset name as its only argument and writes `results/<dataset>.csv`.
 
+mkdir -p logs
+
 # 4. Evaluate
 for n in CASIA-FingerprintV5 "${degraded[@]}"; do
-    run FingerprintEvaluator "$n"
+    run FingerprintEvaluator "$n" | tee "logs/$n.txt"
 done
 
 # 5. Plot (argument 40 = threshold)
