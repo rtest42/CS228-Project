@@ -25,6 +25,10 @@ public class FingerprintEvaluator {
     private final FingerprintTemplate[] templates;
     private final int[] identity; // same value => same finger (genuine pair)
 
+    private static final Dotenv DOTENV = Dotenv.configure()
+            .ignoreIfMissing()
+            .load();
+
     public FingerprintEvaluator(String jdbcUrl, String user, String password, String datasetName) throws SQLException {
         List<byte[]> blobs = new ArrayList<>();
         List<Integer> ids = new ArrayList<>();
@@ -167,15 +171,27 @@ public class FingerprintEvaluator {
         }
     }
 
+    private static String env(String key, String fallback) {
+        String value = System.getenv(key);
+
+        if (value != null && !value.isBlank()) {
+            return value;
+        }
+
+        return DOTENV.get(key, fallback);
+    }
+
     static void main(String[] args) throws Exception {
-        Dotenv dotenv = Dotenv.load();
-        String dbHost = dotenv.get("DB_HOST", "localhost");
-        String dbPortStr = dotenv.get("DB_PORT", "5432");
+        String dbHost = env("DB_HOST", "localhost");
+        String dbPortStr = env("DB_PORT", "5432");
         int dbPort = Integer.parseInt(dbPortStr);
-        String dbName = dotenv.get("DB_NAME", "fingerprints");
-        String dbUser = dotenv.get("DB_USER", "postgres");
-        String dbPassword = dotenv.get("DB_PASSWORD");
-        if (dbPassword == null) throw new IllegalStateException("DB_PASSWORD is not set in .env");
+        String dbName = env("DB_NAME", "fingerprints");
+        String dbUser = env("DB_USER", "postgres");
+        String dbPassword = env("DB_PASSWORD", null);
+
+        if (dbPassword == null || dbPassword.isBlank()) {
+            throw new IllegalStateException("DB_PASSWORD is not configured");
+        }
 
         String JDBC_URL =  "jdbc:postgresql://" + dbHost + ":" + dbPort + "/" + dbName;
 

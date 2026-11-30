@@ -36,6 +36,10 @@ class FingerprintImporterTest {
     private static final Pattern IMAGE_PATTERN =
             Pattern.compile(FILENAME_PATTERN, Pattern.CASE_INSENSITIVE);
 
+    private static final Dotenv DOTENV = Dotenv.configure()
+            .ignoreIfMissing()
+            .load();
+
     @Test
     void testFingerprintImport() throws Exception {
 
@@ -213,7 +217,12 @@ class FingerprintImporterTest {
     }
 
     private static String env(String key, String fallback) {
-        Dotenv dotenv = Dotenv.load();
-        return dotenv.get(key, fallback);
+        String value = System.getenv(key);
+
+        if (value != null && !value.isBlank()) {
+            return value;
+        }
+
+        return DOTENV.get(key, fallback);
     }
 }

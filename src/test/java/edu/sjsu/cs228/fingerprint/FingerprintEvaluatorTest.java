@@ -18,6 +18,10 @@ class FingerprintEvaluatorTest {
 
     private static final String DATASET_PREFIX = "Synthetic-";
 
+    private static final Dotenv DOTENV = Dotenv.configure()
+            .ignoreIfMissing()
+            .load();
+
     private static List<String> getDatasets(
             String jdbcUrl,
             String user,
@@ -115,7 +119,12 @@ class FingerprintEvaluatorTest {
     }
 
     private static String env(String key, String fallback) {
-        Dotenv dotenv = Dotenv.load();
-        return dotenv.get(key, fallback);
+        String value = System.getenv(key);
+
+        if (value != null && !value.isBlank()) {
+            return value;
+        }
+
+        return DOTENV.get(key, fallback);
     }
 }

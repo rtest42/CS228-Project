@@ -59,6 +59,10 @@ public class FingerprintImporter {
     private final int batchSize;
     private static final int DEFAULT_BATCH_SIZE = 512;
 
+    private static final Dotenv DOTENV = Dotenv.configure()
+            .ignoreIfMissing()
+            .load();
+
     // Constructor 1: Use with a connection pool (e.g., HikariDataSource)
     public FingerprintImporter(DataSource dataSource) {
         this(dataSource::getConnection, DEFAULT_BATCH_SIZE);
@@ -209,15 +213,27 @@ public class FingerprintImporter {
         return dot != -1 && extensions.contains(name.substring(dot + 1));
     }
 
+    private static String env(String key, String fallback) {
+        String value = System.getenv(key);
+
+        if (value != null && !value.isBlank()) {
+            return value;
+        }
+
+        return DOTENV.get(key, fallback);
+    }
+
     static void main(String[] args) throws Exception {
-        Dotenv dotenv = Dotenv.load();
-        String dbHost = dotenv.get("DB_HOST", "localhost");
-        String dbPortStr = dotenv.get("DB_PORT", "5432");
+        String dbHost = env("DB_HOST", "localhost");
+        String dbPortStr = env("DB_PORT", "5432");
         int dbPort = Integer.parseInt(dbPortStr);
-        String dbName = dotenv.get("DB_NAME", "fingerprints");
-        String dbUser = dotenv.get("DB_USER", "postgres");
-        String dbPassword = dotenv.get("DB_PASSWORD");
-        if (dbPassword == null) throw new IllegalStateException("DB_PASSWORD is not set in .env");
+        String dbName = env("DB_NAME", "fingerprints");
+        String dbUser = env("DB_USER", "postgres");
+        String dbPassword = env("DB_PASSWORD", null);
+
+        if (dbPassword == null || dbPassword.isBlank()) {
+            throw new IllegalStateException("DB_PASSWORD is not configured");
+        }
 
         String JDBC_URL =  "jdbc:postgresql://" + dbHost + ":" + dbPort + "/" + dbName + "?reWriteBatchedInserts=true";
         var importer = new FingerprintImporter(JDBC_URL, dbUser, dbPassword);
