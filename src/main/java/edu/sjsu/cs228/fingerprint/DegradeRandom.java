@@ -15,16 +15,7 @@ import java.util.stream.*;
 public class DegradeRandom {
 
     static int[] toGray(BufferedImage img) {
-        int w = img.getWidth(), h = img.getHeight();
-        int[] g = new int[w * h];
-        Raster r = img.getRaster();
-        ColorModel cm = img.getColorModel();
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) {
-                int v = r.getSample(x, y, 0);
-                g[y * w + x] = (cm instanceof IndexColorModel icm) ? (icm.getRGB(v) & 0xFF) : v;
-            }
-        return g;
+        return DegradeBlur.toGray(img);
     }
 
     static int borderMedian(int[] g, int w, int h) {

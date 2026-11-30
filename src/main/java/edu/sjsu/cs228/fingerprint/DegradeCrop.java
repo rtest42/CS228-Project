@@ -14,25 +14,11 @@ import java.util.stream.*;
 public class DegradeCrop {
 
     static int[] toGray(BufferedImage img) {
-        int w = img.getWidth(), h = img.getHeight();
-        int[] g = new int[w * h];
-        Raster r = img.getRaster();
-        ColorModel cm = img.getColorModel();
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) {
-                int v = r.getSample(x, y, 0);
-                g[y * w + x] = (cm instanceof IndexColorModel icm) ? (icm.getRGB(v) & 0xFF) : v;
-            }
-        return g;
+        return DegradeBlur.toGray(img);
     }
 
     static int borderMedian(int[] g, int w, int h) {
-        int[] b = new int[2 * w + 2 * h];
-        int k = 0;
-        for (int x = 0; x < w; x++) { b[k++] = g[x]; b[k++] = g[(h - 1) * w + x]; }
-        for (int y = 0; y < h; y++) { b[k++] = g[y * w]; b[k++] = g[y * w + w - 1]; }
-        Arrays.sort(b);
-        return b[b.length / 2]; // numpy averages the two middle values for even counts
+        return DegradeRandom.borderMedian(g, w, h); // NumPy averages the two middle values for even counts
     }
 
     static BufferedImage centerMask(int[] g, int w, int h, double fraction, int fill) {

@@ -160,3 +160,11 @@ Full 500-subject clean baseline (199,990,000 pairs; 40,000 genuine, 199,950,000 
 - Noise and blur levels were chosen by hand; the noise sweep stops before total failure.
 - DPI of 512 is inferred from the sensor spec.
 - Results are specific to SourceAFIS and to this dataset.
+
+## Acknowledgments and Attribution
+
+This project uses the following third-party resources:
+
+- [**SourceAFIS**](https://sourceafis.machinezoo.com/) — An open-source fingerprint recognition library used for fingerprint feature extraction, template generation, and matching. Copyright and licensing belong to the original authors. See the SourceAFIS website for licensing information.
+- **CASIA-FingerprintV5** — Fingerprint images provided by the Chinese Academy of Sciences Institute of Automation (CASIA). The dataset is used exclusively for research and evaluation. The dataset is not included in this repository and is not redistributed. Please obtain the dataset from its original provider and comply with its applicable usage and licensing terms.
+- [**PostgreSQL**]((https://www.postgresql.org/)) — Used to store fingerprint templates and matching-related data.
