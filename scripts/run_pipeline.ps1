@@ -117,8 +117,7 @@ $datasets = @($dataset) + $degraded
 foreach ($n in $datasets) {
     Write-Host "`nEvaluating $n"
 
-    Run-Java FingerprintEvaluator @($n) |
-        Tee-Object -FilePath "logs\$n.log"
+    Run-Java FingerprintEvaluator @($n) > "logs\$n.log"
 }
 
 # --------------------------------------------------
@@ -139,7 +138,7 @@ if ($LASTEXITCODE -ne 0) {
 
 New-Item -ItemType Directory -Force "results" | Out-Null
 
-Copy-Item "experiment.properties" `
+Copy-Item "src/main/resources/experiment.properties" `
     "results\experiment.properties" -Force
 
 Write-Host "`nPipeline completed successfully!"

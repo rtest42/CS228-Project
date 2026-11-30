@@ -85,7 +85,7 @@ public class FingerprintEvaluator {
                 .setTaskName("Matching fingerprints")
                 .setInitialMax(totalPairs)
                 .setMaxRenderedLength(128)
-                .setConsumer(new ConsoleProgressBarConsumer(System.out))
+                .setConsumer(new ConsoleProgressBarConsumer(System.err))
                 .setStyle(ProgressBarStyle.UNICODE_BLOCK)
                 .build();
              ExecutorService pool = Executors.newFixedThreadPool(threads)) {
