@@ -138,7 +138,7 @@ for n in "${datasets[@]}"; do
     echo ""
     echo "Evaluating $n"
 
-    run FingerprintEvaluator "$n" | tee "logs/$n.log"
+    run FingerprintEvaluator "$n" > "logs/$n.log"
 done
 
 # --------------------------------------------------
