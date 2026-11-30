@@ -1,44 +1,162 @@
 #!/usr/bin/env bash
-# Usage (from project root):  ./scripts/run_pipeline.sh
+# Usage (from project root): ./scripts/run_pipeline.sh
+
 set -euo pipefail
 
 CP="target/classes:target/dependency/*"
 PKG="edu.sjsu.cs228.fingerprint"
-run() { java -cp "$CP" "$PKG.$1" "${@:2}"; }
 
-crop=(80 60 50 40 30 20 10)
-blur=(0.5 1 1.5 2 2.5 3 3.5 4)
-noise=(5 10 20 30 40 50 60 80)
+# --------------------------------------------------
+# Load experiment.properties
+# --------------------------------------------------
 
+CONFIG_FILE="src/main/resources/experiment.properties"
+
+if [[ ! -f "$CONFIG_FILE" ]]; then
+    echo "Error: $CONFIG_FILE not found in project root." >&2
+    exit 1
+fi
+
+declare -A config
+
+while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+
+    [[ -z "$line" || "$line" == \#* ]] && continue
+
+    if [[ "$line" == *=* ]]; then
+        key="${line%%=*}"
+        value="${line#*=}"
+
+        key="${key//[[:space:]]/}"
+        value="${value//[[:space:]]/}"
+
+        config["$key"]="$value"
+    fi
+done < "$CONFIG_FILE"
+
+get_config() {
+    local key="$1"
+
+    if [[ -z "${config[$key]:-}" ]]; then
+        echo "Error: Missing configuration property: $key" >&2
+        exit 1
+    fi
+
+    printf '%s' "${config[$key]}"
+}
+
+# --------------------------------------------------
+# Parse configuration
+# --------------------------------------------------
+
+dataset=$(get_config "dataset")
+dataset_path=$(get_config "dataset.path")
+dpi=$(get_config "dpi")
+
+IFS=',' read -r -a crop <<< "$(get_config "crop.percents")"
+IFS=',' read -r -a window <<< "$(get_config "window.percents")"
+IFS=',' read -r -a blur <<< "$(get_config "blur.sigmas")"
+IFS=',' read -r -a noise <<< "$(get_config "noise.sigmas")"
+
+threshold=$(get_config "threshold")
+
+# --------------------------------------------------
+# Java execution helper
+# --------------------------------------------------
+
+run() {
+    local cls="$1"
+    shift
+
+    echo ""
+    echo "Running $cls $*"
+
+    java -cp "$CP" "$PKG.$cls" "$@"
+}
+
+# --------------------------------------------------
 # 1. Import clean dataset
-run FingerprintImporter --dataset CASIA-FingerprintV5 --path "data/CASIA-FingerprintV5(BMP)" --dpi 512
+# --------------------------------------------------
 
+run FingerprintImporter \
+    --dataset "$dataset" \
+    --path "$dataset_path" \
+    --dpi "$dpi"
+
+# --------------------------------------------------
 # 2. Generate degraded copies
+# --------------------------------------------------
+
 run DegradeCrop "${crop[@]}"
-run DegradeRandom window "${crop[@]}"
+run DegradeRandom window "${window[@]}"
 run DegradeBlur "${blur[@]}"
 run DegradeRandom noise "${noise[@]}"
 
-degraded=()
-for p in "${crop[@]}";  do degraded+=("CASIA-crop$p"); done
-for p in "${crop[@]}";  do degraded+=("CASIA-rwin$p"); done
-for s in "${blur[@]}";  do degraded+=("CASIA-blur$s"); done
-for s in "${noise[@]}"; do degraded+=("CASIA-noise$s"); done
+# --------------------------------------------------
+# Build degraded dataset names
+# --------------------------------------------------
 
-# 3. Import degraded sets
-for n in "${degraded[@]}"; do
-    run FingerprintImporter --dataset "$n" --path "data/$n" --dpi 512
+degraded=()
+
+for p in "${crop[@]}"; do
+    degraded+=("CASIA-crop$p")
 done
 
-# The importer arguments are `--dataset`, `--path`, `--dpi`, `--extensions` and `--pattern`.
-# The evaluator takes the dataset name as its only argument and writes `results/<dataset>.csv`.
+for p in "${window[@]}"; do
+    degraded+=("CASIA-rwin$p")
+done
+
+for s in "${blur[@]}"; do
+    degraded+=("CASIA-blur$s")
+done
+
+for s in "${noise[@]}"; do
+    degraded+=("CASIA-noise$s")
+done
+
+# --------------------------------------------------
+# 3. Import degraded datasets
+# --------------------------------------------------
+
+for n in "${degraded[@]}"; do
+    run FingerprintImporter \
+        --dataset "$n" \
+        --path "data/$n" \
+        --dpi "$dpi"
+done
+
+# --------------------------------------------------
+# 4. Evaluate datasets
+# --------------------------------------------------
 
 mkdir -p logs
 
-# 4. Evaluate
-for n in CASIA-FingerprintV5 "${degraded[@]}"; do
+datasets=("$dataset" "${degraded[@]}")
+
+for n in "${datasets[@]}"; do
+    echo ""
+    echo "Evaluating $n"
+
     run FingerprintEvaluator "$n" | tee "logs/$n.log"
 done
 
-# 5. Plot (argument 40 = threshold)
-python3 plot.py 40
+# --------------------------------------------------
+# 5. Generate plots
+# --------------------------------------------------
+
+echo ""
+echo "Generating plots (threshold: $threshold)"
+
+python3 plot.py "$threshold"
+
+# --------------------------------------------------
+# 6. Archive experiment configuration
+# --------------------------------------------------
+
+mkdir -p results
+
+cp "$CONFIG_FILE" results/experiment.properties
+
+echo ""
+echo "Pipeline completed successfully!"

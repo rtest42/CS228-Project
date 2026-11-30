@@ -20,15 +20,20 @@ class DegradeExperimentTest {
     private static final Path DEFAULT_DST =
             Path.of("target/test-degraded");
 
-    private static final double[] BLUR_SIGMAS = {0.5, 1, 1.5, 2, 3};
+    private static final double[] BLUR_SIGMAS =
+            ExperimentConfig.getDoubles("blur.sigmas");
 
-    private static final int[] CROP_PERCENTS = {80, 60, 40, 20};
+    private static final double[] CROP_PERCENTS =
+            ExperimentConfig.getDoubles("crop.percents");
 
-    private static final double[] WINDOW_PERCENTS = {80, 60, 40, 20};
+    private static final double[] WINDOW_PERCENTS =
+            ExperimentConfig.getDoubles("window.percents");
 
-    private static final double[] NOISE_SIGMAS = {5, 10, 20, 30};
+    private static final double[] NOISE_SIGMAS =
+            ExperimentConfig.getDoubles("noise.sigmas");
 
-    private static final long SEED = 12345L;
+    private static final long SEED =
+            ExperimentConfig.getLong("seed");
 
     public static void run(Path src, Path dst) throws IOException {
 
@@ -83,7 +88,7 @@ class DegradeExperimentTest {
             // 2. Center crop / masking
             int fill = DegradeCrop.borderMedian(gray, w, h);
 
-            for (int percent : CROP_PERCENTS) {
+            for (double percent : CROP_PERCENTS) {
                 BufferedImage result = DegradeCrop.centerMask(
                         gray, w, h, percent / 100.0, fill
                 );
