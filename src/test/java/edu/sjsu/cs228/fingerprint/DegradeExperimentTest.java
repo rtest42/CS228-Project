@@ -196,7 +196,7 @@ class DegradeExperimentTest {
 
         // Verify output directories
         assertTrue(Files.isDirectory(DEFAULT_DST.resolve("blur0.5")));
-        assertTrue(Files.isDirectory(DEFAULT_DST.resolve("crop80")));
+        assertTrue(Files.isDirectory(DEFAULT_DST.resolve("crop80.0")));
         assertTrue(Files.isDirectory(DEFAULT_DST.resolve("random-window80")));
         assertTrue(Files.isDirectory(DEFAULT_DST.resolve("noise5")));
     }

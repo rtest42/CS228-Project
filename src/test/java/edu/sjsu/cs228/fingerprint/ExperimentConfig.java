@@ -16,7 +16,7 @@ public final class ExperimentConfig {
 
         try (InputStream input = ExperimentConfig.class
                 .getClassLoader()
-                .getResourceAsStream("src/test/resources/experiment.properties")) {
+                .getResourceAsStream("experiment.properties")) {
 
             if (input == null) {
                 throw new IllegalStateException(
