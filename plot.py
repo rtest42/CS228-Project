@@ -69,7 +69,8 @@ def main():
         ax[0][c].set_title(f"FNMR at threshold {T}: {names[c]}")
         ax[0][c].set_ylabel("FNMR (%)"); ax[0][c].set_ylim(0, 100); ax[0][c].grid(alpha=.3); ax[0][c].legend()
         ax[1][c].set_title(f"False matches at threshold {T}"); ax[1][c].set_ylabel("count (0 drawn at 0.5)")
-        ax[1][c].set_yscale("log"); ax[1][c].grid(alpha=.3); ax[1][c].legend()
+        # ax[1][c].set_yscale("log")
+        ax[1][c].grid(alpha=.3); ax[1][c].legend()
     for a_ in (ax[0][0], ax[1][0]):
         a_.invert_xaxis()
     fig.tight_layout(); fig.savefig(OUT / "curves.png", dpi=150)
