@@ -73,13 +73,11 @@ public class DemoServer {
     }
 
     private final Path dataDir;
-    private final Path pagePath;
     private final List<Level> levels;
     private final Map<String, FingerprintTemplate> templates = new ConcurrentHashMap<>();
 
-    public DemoServer(Path dataDir, Path pagePath) throws IOException {
+    public DemoServer(Path dataDir) throws IOException {
         this.dataDir = dataDir;
-        this.pagePath = pagePath;
         this.levels = scanLevels(dataDir);
     }
 
@@ -141,8 +139,8 @@ public class DemoServer {
             if (!valid) throw new BadRequest("Value out of range");
 
             return new Sample(subject, hand.charAt(0), finger, impression);
-        } catch (NumberFormatException e) {
-            throw new BadRequest("Missing or malformed parameter");
+        } catch (NumberFormatException | NullPointerException e) {
+            throw new BadRequest("Missing or malformed parameter: " + e);
         }
     }
 
@@ -200,16 +198,25 @@ public class DemoServer {
 
     private void servePage(HttpExchange ex) throws IOException {
         String path = ex.getRequestURI().getPath();
+
         if (!path.equals("/") && !path.equals("/index.html")) {
-            send(ex, 404, "text/plain; charset=utf-8", "Not found".getBytes(StandardCharsets.UTF_8));
-            return;
-        }
-        if (!Files.isRegularFile(pagePath)) {
             send(ex, 404, "text/plain; charset=utf-8",
-                    ("Page not found: " + pagePath).getBytes(StandardCharsets.UTF_8));
+                    "Not found".getBytes(StandardCharsets.UTF_8));
             return;
         }
-        send(ex, 200, "text/html; charset=utf-8", Files.readAllBytes(pagePath));
+
+        try (var input = getClass().getClassLoader()
+                .getResourceAsStream("public/index.html")) {
+
+            if (input == null) {
+                send(ex, 404, "text/plain; charset=utf-8",
+                        "Page not found: public/index.html"
+                                .getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+
+            send(ex, 200, "text/html; charset=utf-8", input.readAllBytes());
+        }
     }
 
     private void serveLevels(HttpExchange ex) throws IOException {
@@ -242,7 +249,7 @@ public class DemoServer {
 
     private void serveEvaluate(HttpExchange ex) throws IOException {
         Map<String, String> q = query(ex.getRequestURI());
-        sendJson(ex, 200, evaluate(sample(q, "a"), sample(q, "b")));
+        sendJson(ex, 200, evaluate(sample(q, ""), sample(q, "b")));
     }
 
     // --------------------------------------------------------------- plumbing
@@ -301,20 +308,19 @@ public class DemoServer {
         }
     }
 
-    public static void main(String[] args) throws Exception {
+    static void main(String[] args) throws Exception {
         int port = 8080;
         Path data = Path.of("data");
-        Path page = Path.of("demo", "index.html");
 
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--port" -> port = Integer.parseInt(args[++i]);
                 case "--data" -> data = Path.of(args[++i]);
-                case "--page" -> page = Path.of(args[++i]);
-                default -> throw new IllegalArgumentException("Unknown option: " + args[i]);
+                default -> throw new IllegalArgumentException(
+                        "Unknown option: " + args[i]);
             }
         }
 
-        new DemoServer(data, page).start(port);
+        new DemoServer(data).start(port);
     }
 }

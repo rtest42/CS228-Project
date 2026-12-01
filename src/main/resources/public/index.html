@@ -236,10 +236,29 @@
             });
             $("resultsPanel").classList.remove("hidden");
         }
+
         async function evaluate() {
             if (busy) return;
-            setError(""); setBusy(true); setStatus("Matching across all available levels…");
-            const params = new URLSearchParams({...sample("a"), ...Object.fromEntries(Object.entries(sample("b")).map(([k,v]) => ["b"+k[0].toUpperCase()+k.slice(1),v]))});
+
+            setError("");
+            setBusy(true);
+            setStatus("Matching across all available levels…");
+
+            const a = sample("a");
+            const b = sample("b");
+
+            const params = new URLSearchParams({
+                subject: a.subject,
+                hand: a.hand,
+                finger: a.finger,
+                impression: a.impression,
+
+                bSubject: b.subject,
+                bHand: b.hand,
+                bFinger: b.finger,
+                bImpression: b.impression
+            });
+
             try {
                 const data = await fetchJson(`/api/evaluate?${params}`);
                 renderResults(data);
@@ -247,7 +266,9 @@
             } catch(e) {
                 setError(`Evaluation failed: ${e.message}`);
                 setStatus("Request failed.");
-            } finally { setBusy(false); }
+            } finally {
+                setBusy(false);
+            }
         }
         function updateLevelDescription() {
             const l = levels.find(x => x.dir === $("levelSelect").value);
