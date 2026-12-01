@@ -48,6 +48,8 @@ What *is* in this repository: the code, database schema, per-level score histogr
 
 ### 1. Create the database
 
+Adjust the parameters in the following commands below as necessary:
+
 ```
 psql -U postgres -c "CREATE DATABASE fingerprints;"
 psql -U postgres -d fingerprints -f src/main/resources/database-init.sql
@@ -86,12 +88,6 @@ The script file is in [`scripts/run_pipeline.ps1/`](scripts/run_pipeline.ps1). R
 .\scripts\run_pipeline.ps1
 ```
 
-If script execution is blocked:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\run_pipeline.ps1
-```
-
 ### macOS / Linux (bash or zsh)
 
 The script file is in [`scripts/run_pipeline.sh/`](scripts/run_pipeline.sh). Run:
@@ -100,6 +96,42 @@ The script file is in [`scripts/run_pipeline.sh/`](scripts/run_pipeline.sh). Run
 chmod +x scripts/run_pipeline.sh
 ./scripts/run_pipeline.sh
 ```
+
+## Demonstration (optional)
+
+This project includes an optional browser-based demonstration for visualizing fingerprint degradation and evaluating fingerprint matching using SourceAFIS.
+
+The demo allows users to:
+
+- Select two fingerprint samples by subject, hand, finger, and impression.
+- Preview the selected fingerprints at various degradation levels.
+- Evaluate fingerprint matching scores across all available degradation levels.
+- Compare matching scores for genuine, identical, or impostor fingerprints.
+
+### Running the demonstration
+
+#### Prerequisites
+
+- Requirements listed above
+- The fingerprint datasets in `data/`
+
+#### Start the demo server
+
+```
+java -cp "target/classes:target/dependency/*" edu.sjsu.cs228.fingerprint.DemoServer -- port 8080 --data data
+```
+
+#### Open the demo
+
+Navigate to:
+
+```
+http://localhost:8080
+```
+
+#### API Endpoints
+
+The demo server exposes three HTTP GET endpoints used by the browser interface. For additional implementation details, refer to [`DemoServer.java`](src/main/java/edu/sjsu/cs228/fingerprint/DemoServer.java) for the API endpoint definitions or [`index.html`](src/main/resources/public/index.html) for the frontend interface and API requests.
 
 ## Evaluation protocol
 
