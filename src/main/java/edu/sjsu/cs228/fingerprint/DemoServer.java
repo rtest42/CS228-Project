@@ -7,6 +7,8 @@ import com.machinezoo.sourceafis.FingerprintTemplate;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -39,7 +41,7 @@ import java.util.stream.Stream;
  * <p>
  * Binds to 127.0.0.1 only. Run from the project root so that data/ resolves:
  * java -cp "target\classes;target\dependency\*" edu.sjsu.cs228.fingerprint.DemoServer
- * Options: --port 8080  --data data
+ * Options: --port 8080  --data "data"
  */
 public class DemoServer {
 
@@ -49,6 +51,7 @@ public class DemoServer {
             Pattern.compile("CASIA-(crop|rwin|blur|noise)([0-9]+(?:\\.[0-9]+)?)");
     private static final List<String> FAMILY_ORDER = List.of("clean", "crop", "rwin", "blur", "noise");
     private static final int MAX_CACHE = 4000;
+    private static final Logger logger = LoggerFactory.getLogger(DemoServer.class);
 
     private record Level(String dir, String family, double value) {
     }
@@ -159,7 +162,7 @@ public class DemoServer {
     private FingerprintTemplate template(Path path) {
         if (templates.size() > MAX_CACHE) templates.clear();
 
-        return templates.computeIfAbsent(path.toString(), k -> {
+        return templates.computeIfAbsent(path.toString(), _ -> {
             try {
                 byte[] bytes = Files.readAllBytes(path);
                 return new FingerprintTemplate(
@@ -256,7 +259,7 @@ public class DemoServer {
             } catch (BadRequest e) {
                 sendJson(ex, 400, "{\"error\":" + quote(e.getMessage()) + "}");
             } catch (Exception e) {
-                e.printStackTrace();
+                logger.error("An error occurred while processing the request", e);
                 sendJson(ex, 500, "{\"error\":" + quote(String.valueOf(e.getMessage())) + "}");
             } finally {
                 ex.close();

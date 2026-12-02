@@ -11,9 +11,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.util.Arrays;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -32,9 +30,6 @@ class FingerprintImporterTest {
             "(?:.*/)?(?<subject>\\d{3})_" +
                     "(?<finger>[LR]\\d)_" +
                     "(?<impression>\\d+)\\.(png|tif|tiff)$";
-
-    private static final Pattern IMAGE_PATTERN =
-            Pattern.compile(FILENAME_PATTERN, Pattern.CASE_INSENSITIVE);
 
     private static final Dotenv DOTENV = Dotenv.configure()
             .ignoreIfMissing()

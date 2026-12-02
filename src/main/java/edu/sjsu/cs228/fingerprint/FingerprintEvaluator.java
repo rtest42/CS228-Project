@@ -51,7 +51,7 @@ public class FingerprintEvaluator {
                 try (ResultSet rs = st.executeQuery()) {
                     while (rs.next()) {
                         String key = rs.getString(1) + "|" + rs.getString(2) + "|" + rs.getString(3);
-                        ids.add(identityMap.computeIfAbsent(key, k -> identityMap.size()));
+                        ids.add(identityMap.computeIfAbsent(key, _ -> identityMap.size()));
                         blobs.add(rs.getBytes(4));
                     }
                 }
