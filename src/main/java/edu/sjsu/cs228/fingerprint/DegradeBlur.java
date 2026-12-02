@@ -57,7 +57,9 @@ public class DegradeBlur {
         return k;
     }
 
-    /** Separable Gaussian blur, edge pixels replicated. */
+    /**
+     * Separable Gaussian blur, edge pixels replicated.
+     */
     static int[] blur(int[] g, int w, int h, double sigma) {
         float[] k = kernel(sigma);
         int r = k.length / 2;

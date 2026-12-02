@@ -2,7 +2,7 @@
 
 ## Overview
 
-Measures how much a fingerprint image can be degraded before [SourceAFIS](https://sourceafis.machinezoo.com/) breaks down. The images in `CASIA-FingerprintV5` are degraded in four ways: centered crop, random window, Gaussian blur, and additive noise. These images are converted to templates and stored in [PostgreSQL](https://www.postgresql.org/) and matched exhaustively. For each degradation level, the project reports the confusion matrix, FMR, FNMR, and EER. 
+Measures how much a fingerprint image can be degraded before [SourceAFIS](https://sourceafis.machinezoo.com/) breaks down. The images in `CASIA-FingerprintV5` are degraded in four ways: centered crop, random window, Gaussian blur, and additive noise. These images are converted to templates and stored in [PostgreSQL](https://www.postgresql.org/) and matched exhaustively. For each degradation level, the project reports the confusion matrix, FMR (or FAR), FNMR (or FRR), and EER. 
 
 ## Disclaimer
 
@@ -42,13 +42,14 @@ What *is* in this repository: the code, database schema, per-level score histogr
 | `DegradeBlur` | Gaussian blur |
 | `plot.py` | Reads `results/CASIA*.csv`, writes `summary.csv`, `curves.png`, `det.png` |
 | `src/main/resources/database-init.sql` | PostgreSQL schema (no data) |
-| `results/CASIA*.csv` | One score histogram per dataset (`score,genuine,impostor`) |
+| `results/CASIA*.csv` | One score histogram per dataset (`score`, `genuine`, `impostor`) |
+| `logs/CASIA*.log` | Logs confusion matrix at various thresholds (`40`, `30`, `60`) |
 
 ## Setup
 
 ### 1. Create the database
 
-Adjust the parameters in the following commands below as necessary:
+Adjust the parameters `-U` and `-d` in the following commands below as necessary:
 
 ```
 psql -U postgres -c "CREATE DATABASE fingerprints;"
@@ -113,12 +114,14 @@ The demo allows users to:
 #### Prerequisites
 
 - Requirements listed above
-- The fingerprint datasets in `data/`
+- The baseline and degraded fingerprint datasets in `data/`
 
 #### Start the demo server
 
+Parameters include `--port` for the port number and `--data` for the data directory relative to the project root.
+
 ```
-java -cp "target/classes:target/dependency/*" edu.sjsu.cs228.fingerprint.DemoServer -- port 8080 --data data
+java -cp "target/classes:target/dependency/*" edu.sjsu.cs228.fingerprint.DemoServer --port 8080 --data data
 ```
 
 #### Open the demo
@@ -148,7 +151,7 @@ Full 500-subject clean baseline (199,990,000 pairs; 40,000 genuine, 199,950,000 
 
 ## Results (FNMR at threshold 40)
 
-100 subjects and 8,000 genuine pairs, so Wilson 95% intervals are about ±1 percentage point. Clean baseline: **31.5%** FNMR with 102 false matches in 7,990,000 impostor pairs. For per-level false-match counts, Wilson intervals and EERs are in [`results/`](results).
+100 subjects and 8,000 genuine pairs, so Wilson 95% intervals are about ±1 percentage point. Clean baseline: **31.5%** FNMR with 102 false matches in 7,990,000 impostor pairs. For per-level false-match counts, Wilson intervals and EERs are reported in [`results/`](results).
 
 | Level | Centered crop (area kept) | Random window (area kept) |
 |---|---|---|

@@ -11,7 +11,9 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.stream.*;
 
-/** Usage: DegradeRandom window 80 60 40 ...   |   DegradeRandom noise 5 10 20 ... */
+/**
+ * Usage: DegradeRandom window 80 60 40 ...   |   DegradeRandom noise 5 10 20 ...
+ */
 public class DegradeRandom {
 
     static int[] toGray(BufferedImage img) {
@@ -21,8 +23,14 @@ public class DegradeRandom {
     static int borderMedian(int[] g, int w, int h) {
         int[] b = new int[2 * w + 2 * h];
         int k = 0;
-        for (int x = 0; x < w; x++) { b[k++] = g[x]; b[k++] = g[(h - 1) * w + x]; }
-        for (int y = 0; y < h; y++) { b[k++] = g[y * w]; b[k++] = g[y * w + w - 1]; }
+        for (int x = 0; x < w; x++) {
+            b[k++] = g[x];
+            b[k++] = g[(h - 1) * w + x];
+        }
+        for (int y = 0; y < h; y++) {
+            b[k++] = g[y * w];
+            b[k++] = g[y * w + w - 1];
+        }
         Arrays.sort(b);
         return b[b.length / 2];
     }

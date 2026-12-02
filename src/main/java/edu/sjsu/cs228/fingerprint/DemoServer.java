@@ -35,12 +35,11 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Local demo server: pick two CASIA images by subject / hand / finger / impression,
- * and score them with SourceAFIS at every degradation level found under data/.
- *
+ * Local demo server: pick two CASIA images by subject / hand / finger / impression and score them with SourceAFIS at every degradation level found under data/.
+ * <p>
  * Binds to 127.0.0.1 only. Run from the project root so that data/ resolves:
- *   java -cp "target\classes;target\dependency\*" edu.sjsu.cs228.fingerprint.DemoServer
- * Options: --port 8080  --data data  --page demo/index.html
+ * java -cp "target\classes;target\dependency\*" edu.sjsu.cs228.fingerprint.DemoServer
+ * Options: --port 8080  --data data
  */
 public class DemoServer {
 
@@ -51,7 +50,8 @@ public class DemoServer {
     private static final List<String> FAMILY_ORDER = List.of("clean", "crop", "rwin", "blur", "noise");
     private static final int MAX_CACHE = 4000;
 
-    private record Level(String dir, String family, double value) {}
+    private record Level(String dir, String family, double value) {
+    }
 
     private record Sample(int subject, char hand, int finger, int impression) {
         Path path(Path dataDir, String levelDir) {
@@ -64,7 +64,9 @@ public class DemoServer {
     }
 
     private static class BadRequest extends RuntimeException {
-        BadRequest(String message) { super(message); }
+        BadRequest(String message) {
+            super(message);
+        }
     }
 
     @FunctionalInterface
@@ -80,8 +82,6 @@ public class DemoServer {
         this.dataDir = dataDir;
         this.levels = scanLevels(dataDir);
     }
-
-    // ---------------------------------------------------------------- levels
 
     private static List<Level> scanLevels(Path dataDir) throws IOException {
         List<Level> found = new ArrayList<>();
@@ -117,8 +117,6 @@ public class DemoServer {
                 .findFirst()
                 .orElseThrow(() -> new BadRequest("Unknown level: " + dir));
     }
-
-    // ------------------------------------------------------------ parameters
 
     private static String key(String prefix, String name) {
         return prefix.isEmpty() ? name
@@ -158,8 +156,6 @@ public class DemoServer {
         return map;
     }
 
-    // -------------------------------------------------------------- matching
-
     private FingerprintTemplate template(Path path) {
         if (templates.size() > MAX_CACHE) templates.clear();
 
@@ -194,8 +190,6 @@ public class DemoServer {
         return "{\"truth\":" + quote(truth) + ",\"results\":[" + String.join(",", items) + "]}";
     }
 
-    // -------------------------------------------------------------- handlers
-
     private void servePage(HttpExchange ex) throws IOException {
         String path = ex.getRequestURI().getPath();
 
@@ -207,7 +201,6 @@ public class DemoServer {
 
         try (var input = getClass().getClassLoader()
                 .getResourceAsStream("public/index.html")) {
-
             if (input == null) {
                 send(ex, 404, "text/plain; charset=utf-8",
                         "Page not found: public/index.html"
@@ -223,7 +216,7 @@ public class DemoServer {
         List<String> items = new ArrayList<>();
         for (Level l : levels) {
             items.add(String.format(Locale.ROOT, "{\"dir\":%s,\"family\":%s,\"value\":%s}",
-                    quote(l.dir()), quote(l.family()), Double.toString(l.value())));
+                    quote(l.dir()), quote(l.family()), l.value()));
         }
         sendJson(ex, 200, "[" + String.join(",", items) + "]");
     }
@@ -251,8 +244,6 @@ public class DemoServer {
         Map<String, String> q = query(ex.getRequestURI());
         sendJson(ex, 200, evaluate(sample(q, ""), sample(q, "b")));
     }
-
-    // --------------------------------------------------------------- plumbing
 
     private static HttpHandler guarded(Handler handler) {
         return ex -> {
@@ -316,8 +307,7 @@ public class DemoServer {
             switch (args[i]) {
                 case "--port" -> port = Integer.parseInt(args[++i]);
                 case "--data" -> data = Path.of(args[++i]);
-                default -> throw new IllegalArgumentException(
-                        "Unknown option: " + args[i]);
+                default -> throw new IllegalArgumentException("Unknown option: " + args[i]);
             }
         }
 

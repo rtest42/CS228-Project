@@ -70,7 +70,8 @@ public class FingerprintEvaluator {
         System.out.printf("[%s] Loaded %d templates, %d distinct fingers.%n", datasetName, templates.length, identityMap.size());
     }
 
-    public record Histograms(long[] genuine, long[] impostor) {}
+    public record Histograms(long[] genuine, long[] impostor) {
+    }
 
     public Histograms computeScoreHistograms() throws Exception {
         int n = templates.length;
@@ -99,9 +100,12 @@ public class FingerprintEvaluator {
                         FingerprintMatcher matcher = new FingerprintMatcher(templates[i]);
                         for (int j = i + 1; j < n; j++) {
                             int bucket = (int) Math.min(matcher.match(templates[j]), BUCKETS - 1);
-                            if (identity[i] == identity[j]) g[bucket]++; else m[bucket]++;
+                            if (identity[i] == identity[j]) g[bucket]++;
+                            else m[bucket]++;
                         }
-                        synchronized (pb) { pb.stepBy(n - 1 - i); }
+                        synchronized (pb) {
+                            pb.stepBy(n - 1 - i);
+                        }
                     }
                 }));
             }
@@ -110,17 +114,25 @@ public class FingerprintEvaluator {
 
         long[] gen = new long[BUCKETS], imp = new long[BUCKETS];
         for (int t = 0; t < threads; t++)
-            for (int b = 0; b < BUCKETS; b++) { gen[b] += genLocal[t][b]; imp[b] += impLocal[t][b]; }
+            for (int b = 0; b < BUCKETS; b++) {
+                gen[b] += genLocal[t][b];
+                imp[b] += impLocal[t][b];
+            }
         return new Histograms(gen, imp);
     }
 
     public static void printConfusionMatrix(Histograms h, int threshold) {
         long tp = 0, fn = 0, fp = 0, tn = 0;
         for (int b = 0; b < BUCKETS; b++) {
-            if (b >= threshold) { tp += h.genuine()[b]; fp += h.impostor()[b]; }
-            else                { fn += h.genuine()[b]; tn += h.impostor()[b]; }
+            if (b >= threshold) {
+                tp += h.genuine()[b];
+                fp += h.impostor()[b];
+            } else {
+                fn += h.genuine()[b];
+                tn += h.impostor()[b];
+            }
         }
-        double fmr  = fp / (double) (fp + tn);   // false match rate
+        double fmr = fp / (double) (fp + tn);   // false match rate
         double fnmr = fn / (double) (fn + tp);   // false non-match rate
 
         System.out.printf("%nThreshold = %d (match if score >= threshold)%n", threshold);
@@ -142,19 +154,26 @@ public class FingerprintEvaluator {
                 fmr * 100, fnmr * 100, (1 - fnmr) * 100);
     }
 
-    /** Sweeps thresholds and reports where FMR ~= FNMR. */
+    /**
+     * Sweeps thresholds and reports where FMR ~= FNMR.
+     */
     public static void printEer(Histograms h) {
         long totalG = Arrays.stream(h.genuine()).sum();
         long totalI = Arrays.stream(h.impostor()).sum();
         System.out.printf("Genuine pairs: %,d   Impostor pairs: %,d%n", totalG, totalI);
 
         long gBelow = 0, iBelow = 0;
-        double bestGap = Double.MAX_VALUE, eer = 0; int eerT = 0;
+        double bestGap = Double.MAX_VALUE, eer = 0;
+        int eerT = 0;
         for (int t = 0; t < BUCKETS; t++) {
             // at threshold t: below = buckets < t
             double fnmr = gBelow / (double) totalG;
-            double fmr  = (totalI - iBelow) / (double) totalI;
-            if (Math.abs(fmr - fnmr) < bestGap) { bestGap = Math.abs(fmr - fnmr); eer = (fmr + fnmr) / 2; eerT = t; }
+            double fmr = (totalI - iBelow) / (double) totalI;
+            if (Math.abs(fmr - fnmr) < bestGap) {
+                bestGap = Math.abs(fmr - fnmr);
+                eer = (fmr + fnmr) / 2;
+                eerT = t;
+            }
             gBelow += h.genuine()[t];
             iBelow += h.impostor()[t];
         }
@@ -193,7 +212,7 @@ public class FingerprintEvaluator {
             throw new IllegalStateException("DB_PASSWORD is not configured");
         }
 
-        String JDBC_URL =  "jdbc:postgresql://" + dbHost + ":" + dbPort + "/" + dbName;
+        String JDBC_URL = "jdbc:postgresql://" + dbHost + ":" + dbPort + "/" + dbName;
 
         String dataset = args.length > 0 ? args[0] : "CASIA-FingerprintV5";
         var eval = new FingerprintEvaluator(JDBC_URL, dbUser, dbPassword, dataset);

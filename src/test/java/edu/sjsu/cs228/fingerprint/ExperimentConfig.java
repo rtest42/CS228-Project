@@ -9,7 +9,8 @@ public final class ExperimentConfig {
 
     private static final Properties PROPERTIES = loadProperties();
 
-    private ExperimentConfig() {}
+    private ExperimentConfig() {
+    }
 
     private static Properties loadProperties() {
         Properties properties = new Properties();

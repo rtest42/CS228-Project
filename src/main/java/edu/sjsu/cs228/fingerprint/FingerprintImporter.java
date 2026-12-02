@@ -35,19 +35,22 @@ public class FingerprintImporter {
             double dpi,
             Set<String> allowedExtensions,
             Function<Path, FingerprintImporter.FingerprintMetadata> metadataExtractor
-    ) {}
+    ) {
+    }
 
     public record FingerprintMetadata(
             String subjectId,
             String fingerId,
             int impression
-    ) {}
+    ) {
+    }
 
     private record FingerprintRecord(
             String dataset,
             FingerprintMetadata meta,
             byte[] templateBytes
-    ) {}
+    ) {
+    }
 
     private static final String INSERT_SQL = """
             INSERT INTO fingerprints (dataset, subject_id, finger_id, impression, template)
@@ -235,7 +238,7 @@ public class FingerprintImporter {
             throw new IllegalStateException("DB_PASSWORD is not configured");
         }
 
-        String JDBC_URL =  "jdbc:postgresql://" + dbHost + ":" + dbPort + "/" + dbName + "?reWriteBatchedInserts=true";
+        String JDBC_URL = "jdbc:postgresql://" + dbHost + ":" + dbPort + "/" + dbName + "?reWriteBatchedInserts=true";
         var importer = new FingerprintImporter(JDBC_URL, dbUser, dbPassword);
 
         // CASIA-FingerprintV5: captures "000" as subject, "L0"/"R3" as fingerId, and "0" as impression

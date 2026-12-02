@@ -29,11 +29,11 @@ class FingerprintEvaluatorTest {
     ) throws Exception {
 
         String sql = """
-            SELECT DISTINCT dataset
-            FROM fingerprints
-            WHERE dataset LIKE ?
-            ORDER BY dataset
-            """;
+                SELECT DISTINCT dataset
+                FROM fingerprints
+                WHERE dataset LIKE ?
+                ORDER BY dataset
+                """;
 
         try (Connection conn =
                      DriverManager.getConnection(jdbcUrl, user, password);

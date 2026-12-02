@@ -1,0 +1,33 @@
+[CASIA-FingerprintV5] Loaded 4000 templates, 800 distinct fingers.
+Matching fingerprints 100% |█████████████| 7998000/7998000 (0:00:44 / 0:00:00)
+Genuine pairs: 8,000   Impostor pairs: 7,990,000
+EER ≈ 8.9764% at threshold 6
+
+Threshold = 40 (match if score >= threshold)
++----------------------+------------------+---------------------+
+|                      |  Predicted match | Predicted non-match |
++----------------------+------------------+---------------------+
+| Actual genuine       |            5,478 |               2,522 |
+| Actual impostor      |              102 |           7,989,898 |
++----------------------+------------------+---------------------+
+FMR  = 0.0013%  |  FNMR = 31.5250%  |  TPR = 68.4750%
+
+Threshold = 30 (match if score >= threshold)
++----------------------+------------------+---------------------+
+|                      |  Predicted match | Predicted non-match |
++----------------------+------------------+---------------------+
+| Actual genuine       |            6,068 |               1,932 |
+| Actual impostor      |            1,626 |           7,988,374 |
++----------------------+------------------+---------------------+
+FMR  = 0.0204%  |  FNMR = 24.1500%  |  TPR = 75.8500%
+
+Threshold = 60 (match if score >= threshold)
++----------------------+------------------+---------------------+
+|                      |  Predicted match | Predicted non-match |
++----------------------+------------------+---------------------+
+| Actual genuine       |            4,398 |               3,602 |
+| Actual impostor      |                0 |           7,990,000 |
++----------------------+------------------+---------------------+
+FMR  = 0.0000%  |  FNMR = 45.0250%  |  TPR = 54.9750%
+
+Process finished with exit code 0
