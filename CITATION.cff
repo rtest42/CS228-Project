@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite it as below."
+title: "Fingerprint Matching Robustness under Image Degradation"
+type: software
+authors:
+  - family-names: "Li"
+    given-names: "Royce"
+    # orcid: "https://orcid.org/0000-0000-0000-0000"
+  - family-names: "Kandell"
+    given-names: "Evan"
+    affiliation: "San José State University"
+repository-code: "https://github.com/rtest42/CS228-Project"
+license: MIT
+# version: "1.0.0"
+# date-released: 2026-11-28
+abstract: >-
+  Measures how much a fingerprint image can be degraded (centered crop,
+  random window, Gaussian blur, additive noise) before SourceAFIS matching
+  breaks down, using subjects 000-099 of CASIA-FingerprintV5.
+keywords:
+  - fingerprint
+  - biometrics
+  - SourceAFIS
+  - FMR
+  - FNMR
+  - image degradation
+  - fingerprint recognition
+  - robustness
+references:
+  - type: software
+    title: "SourceAFIS"
+    authors:
+      - family-names: "Važan"
+        given-names: "Robert"
+    url: "https://sourceafis.machinezoo.com/"
+  - type: data
+    title: "CASIA-FingerprintV5"
+    authors:
+      - name: "Chinese Academy of Sciences Institute of Automation (CASIA)"
+    url: "http://biometrics.idealtest.org/"
