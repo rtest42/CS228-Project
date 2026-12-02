@@ -13,37 +13,6 @@ import java.util.stream.*;
 
 public class DegradeBlur {
 
-    static int[] toGray(BufferedImage img) {
-        int w = img.getWidth();
-        int h = img.getHeight();
-        int[] gray = new int[w * h];
-
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                int argb = img.getRGB(x, y);
-
-                int alpha = (argb >>> 24) & 0xFF;
-                int red = (argb >>> 16) & 0xFF;
-                int green = (argb >>> 8) & 0xFF;
-                int blue = argb & 0xFF;
-
-                // Composite onto white background
-                red = (red * alpha + 255 * (255 - alpha)) / 255;
-                green = (green * alpha + 255 * (255 - alpha)) / 255;
-                blue = (blue * alpha + 255 * (255 - alpha)) / 255;
-
-                gray[y * w + x] =
-                        (int) Math.round(
-                                0.299 * red +
-                                        0.587 * green +
-                                        0.114 * blue
-                        );
-            }
-        }
-
-        return gray;
-    }
-
     static float[] kernel(double sigma) {
         int radius = (int) Math.ceil(3 * sigma);
         float[] k = new float[2 * radius + 1];
@@ -62,43 +31,53 @@ public class DegradeBlur {
      */
     static int[] blur(int[] g, int w, int h, double sigma) {
         float[] k = kernel(sigma);
-        int r = k.length / 2;
+
+        float[] input = new float[g.length];
+        for (int i = 0; i < g.length; i++) {
+            input[i] = g[i];
+        }
+
         float[] tmp = new float[w * h];
 
-        for (int y = 0; y < h; y++)                    // horizontal pass
+        // Horizontal pass
+        for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
-                float acc = 0;
-                for (int i = -r; i <= r; i++) {
-                    int xx = Math.clamp(x + i, 0, w - 1);
-                    acc += k[i + r] * g[y * w + xx];
-                }
-                tmp[y * w + x] = acc;
+                tmp[y * w + x] = convolve(
+                        input, k, w, h, x, y, true
+                );
             }
+        }
 
+        // Vertical pass
         int[] out = new int[w * h];
-        for (int y = 0; y < h; y++)                    // vertical pass
+
+        for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
-                float acc = 0;
-                for (int i = -r; i <= r; i++) {
-                    int yy = Math.clamp(y + i, 0, h - 1);
-                    acc += k[i + r] * tmp[yy * w + x];
-                }
-                out[y * w + x] = Math.clamp(Math.round(acc), 0, 255);
+                out[y * w + x] = Math.clamp(
+                        Math.round(convolve(tmp, k, w, h, x, y, false)),
+                        0, 255
+                );
             }
+        }
+
         return out;
     }
 
-    static BufferedImage toImage(int[] g, int w, int h) {
-        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_BYTE_GRAY);
-        WritableRaster r = out.getRaster();
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-                r.setSample(x, y, 0, g[y * w + x]);
-        return out;
-    }
+    private static float convolve(
+            float[] input, float[] kernel,
+            int w, int h, int x, int y, boolean horizontal) {
 
-    static String label(double s) {
-        return s == Math.floor(s) ? String.valueOf((int) s) : String.valueOf(s);
+        int radius = kernel.length / 2;
+        float acc = 0;
+
+        for (int i = -radius; i <= radius; i++) {
+            int xx = horizontal ? Math.clamp(x + i, 0, w - 1) : x;
+            int yy = horizontal ? y : Math.clamp(y + i, 0, h - 1);
+
+            acc += kernel[i + radius] * input[yy * w + xx];
+        }
+
+        return acc;
     }
 
     static void main(String[] args) throws IOException {
@@ -135,11 +114,11 @@ public class DegradeBlur {
                 try {
                     BufferedImage img = ImageIO.read(p.toFile());
                     int w = img.getWidth(), h = img.getHeight();
-                    int[] g = toGray(img);
+                    int[] g = ImageUtils.toGray(img);
                     for (double s : sigmas) {
-                        Path out = dstRoot.resolve("CASIA-blur" + label(s)).resolve(src.relativize(p));
+                        Path out = dstRoot.resolve("CASIA-blur" + ImageUtils.label(s)).resolve(src.relativize(p));
                         Files.createDirectories(out.getParent());
-                        ImageIO.write(toImage(blur(g, w, h, s), w, h), "bmp", out.toFile());
+                        ImageIO.write(ImageUtils.toImage(blur(g, w, h, s), w, h), "bmp", out.toFile());
                     }
                 } catch (IOException e) {
                     throw new RuntimeException(p.toString(), e);

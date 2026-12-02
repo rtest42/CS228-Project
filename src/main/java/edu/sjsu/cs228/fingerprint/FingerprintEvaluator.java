@@ -2,7 +2,6 @@ package edu.sjsu.cs228.fingerprint;
 
 import com.machinezoo.sourceafis.FingerprintMatcher;
 import com.machinezoo.sourceafis.FingerprintTemplate;
-import io.github.cdimascio.dotenv.Dotenv;
 import me.tongfei.progressbar.ConsoleProgressBarConsumer;
 import me.tongfei.progressbar.ProgressBar;
 import me.tongfei.progressbar.ProgressBarStyle;
@@ -24,10 +23,6 @@ public class FingerprintEvaluator {
 
     private final FingerprintTemplate[] templates;
     private final int[] identity; // same value => same finger (genuine pair)
-
-    private static final Dotenv DOTENV = Dotenv.configure()
-            .ignoreIfMissing()
-            .load();
 
     public FingerprintEvaluator(String jdbcUrl, String user, String password, String datasetName) throws SQLException {
         List<byte[]> blobs = new ArrayList<>();
@@ -190,32 +185,20 @@ public class FingerprintEvaluator {
         }
     }
 
-    private static String env(String key, String fallback) {
-        String value = System.getenv(key);
-
-        if (value != null && !value.isBlank()) {
-            return value;
-        }
-
-        return DOTENV.get(key, fallback);
-    }
-
     static void main(String[] args) throws Exception {
-        String dbHost = env("DB_HOST", "localhost");
-        String dbPortStr = env("DB_PORT", "5432");
-        int dbPort = Integer.parseInt(dbPortStr);
-        String dbName = env("DB_NAME", "fingerprints");
-        String dbUser = env("DB_USER", "postgres");
-        String dbPassword = env("DB_PASSWORD", null);
+        DatabaseConfig db = DatabaseConfig.fromEnvironment();
 
-        if (dbPassword == null || dbPassword.isBlank()) {
-            throw new IllegalStateException("DB_PASSWORD is not configured");
-        }
+        String dataset = args.length > 0
+                ? args[0]
+                : "CASIA-FingerprintV5";
 
-        String JDBC_URL = "jdbc:postgresql://" + dbHost + ":" + dbPort + "/" + dbName;
+        var eval = new FingerprintEvaluator(
+                db.jdbcUrl(),
+                db.user(),
+                db.password(),
+                dataset
+        );
 
-        String dataset = args.length > 0 ? args[0] : "CASIA-FingerprintV5";
-        var eval = new FingerprintEvaluator(JDBC_URL, dbUser, dbPassword, dataset);
         Histograms h = eval.computeScoreHistograms();
 
         printEer(h);

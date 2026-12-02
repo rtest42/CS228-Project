@@ -71,7 +71,7 @@ class DegradeExperimentTest {
             int w = img.getWidth();
             int h = img.getHeight();
 
-            int[] gray = DegradeBlur.toGray(img);
+            int[] gray = ImageUtils.toGray(img);
 
             Path relative = src.relativize(file);
 
@@ -86,7 +86,7 @@ class DegradeExperimentTest {
             }
 
             // 2. Center crop / masking
-            int fill = DegradeCrop.borderMedian(gray, w, h);
+            int fill = DegradeRandom.borderMedian(gray, w, h);
 
             for (double percent : CROP_PERCENTS) {
                 BufferedImage result = DegradeCrop.centerMask(
@@ -166,7 +166,7 @@ class DegradeExperimentTest {
             int h,
             Path output
     ) throws IOException {
-        save(DegradeBlur.toImage(pixels, w, h), output);
+        save(ImageUtils.toImage(pixels, w, h), output);
     }
 
     private static void save(

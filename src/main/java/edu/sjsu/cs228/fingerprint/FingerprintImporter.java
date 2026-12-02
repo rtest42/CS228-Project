@@ -3,7 +3,6 @@ package edu.sjsu.cs228.fingerprint;
 import com.machinezoo.sourceafis.FingerprintImage;
 import com.machinezoo.sourceafis.FingerprintImageOptions;
 import com.machinezoo.sourceafis.FingerprintTemplate;
-import io.github.cdimascio.dotenv.Dotenv;
 import me.tongfei.progressbar.ConsoleProgressBarConsumer;
 import me.tongfei.progressbar.ProgressBar;
 import me.tongfei.progressbar.ProgressBarStyle;
@@ -61,10 +60,6 @@ public class FingerprintImporter {
     private final ConnectionSupplier connectionSupplier;
     private final int batchSize;
     private static final int DEFAULT_BATCH_SIZE = 512;
-
-    private static final Dotenv DOTENV = Dotenv.configure()
-            .ignoreIfMissing()
-            .load();
 
     // Constructor 1: Use with a connection pool (e.g., HikariDataSource)
     public FingerprintImporter(DataSource dataSource) {
@@ -216,33 +211,19 @@ public class FingerprintImporter {
         return dot != -1 && extensions.contains(name.substring(dot + 1));
     }
 
-    private static String env(String key, String fallback) {
-        String value = System.getenv(key);
-
-        if (value != null && !value.isBlank()) {
-            return value;
-        }
-
-        return DOTENV.get(key, fallback);
-    }
-
     static void main(String[] args) throws Exception {
-        String dbHost = env("DB_HOST", "localhost");
-        String dbPortStr = env("DB_PORT", "5432");
-        int dbPort = Integer.parseInt(dbPortStr);
-        String dbName = env("DB_NAME", "fingerprints");
-        String dbUser = env("DB_USER", "postgres");
-        String dbPassword = env("DB_PASSWORD", null);
+        DatabaseConfig db = DatabaseConfig.fromEnvironment();
 
-        if (dbPassword == null || dbPassword.isBlank()) {
-            throw new IllegalStateException("DB_PASSWORD is not configured");
-        }
+        var importer = new FingerprintImporter(
+                db.jdbcUrlWithBatchRewrite(),
+                db.user(),
+                db.password()
+        );
 
-        String JDBC_URL = "jdbc:postgresql://" + dbHost + ":" + dbPort + "/" + dbName + "?reWriteBatchedInserts=true";
-        var importer = new FingerprintImporter(JDBC_URL, dbUser, dbPassword);
+        // Parse command-line arguments
+        Map<String, String> options = importer.parseArgs(args);
 
         // CASIA-FingerprintV5: captures "000" as subject, "L0"/"R3" as fingerId, and "0" as impression
-        Map<String, String> options = importer.parseArgs(args);
         var casiaConfig = new FingerprintImporter.DatasetConfig(
                 options.getOrDefault("dataset", "CASIA-FingerprintV5"),
                 Path.of(options.getOrDefault("path", "data/CASIA-FingerprintV5(BMP)")).toAbsolutePath().normalize(),

@@ -16,10 +16,6 @@ import java.util.stream.*;
  */
 public class DegradeRandom {
 
-    static int[] toGray(BufferedImage img) {
-        return DegradeBlur.toGray(img);
-    }
-
     static int borderMedian(int[] g, int w, int h) {
         int[] b = new int[2 * w + 2 * h];
         int k = 0;
@@ -53,14 +49,6 @@ public class DegradeRandom {
         return out;
     }
 
-    static BufferedImage toImage(int[] g, int w, int h) {
-        return DegradeBlur.toImage(g, w, h);
-    }
-
-    static String label(double v) {
-        return v == Math.floor(v) ? String.valueOf((int) v) : String.valueOf(v);
-    }
-
     static void main(String[] args) throws IOException {
         if (args.length < 1 || !(args[0].equals("window") || args[0].equals("noise")))
             throw new IllegalArgumentException("First argument must be 'window' or 'noise'");
@@ -82,14 +70,7 @@ public class DegradeRandom {
         int subjects = 100;
         String prefix = window ? "CASIA-rwin" : "CASIA-noise";
 
-        List<Path> files;
-        try (Stream<Path> walk = Files.walk(src)) {
-            files = walk.filter(p -> p.toString().toLowerCase().endsWith(".bmp"))
-                    .filter(p -> {
-                        String top = src.relativize(p).getName(0).toString();
-                        return top.chars().allMatch(Character::isDigit) && Integer.parseInt(top) < subjects;
-                    }).sorted().toList();
-        }
+        List<Path> files = FingerprintFiles.collectBmpFiles(src, subjects);
         System.out.println(files.size() + " source images");
 
         try (ProgressBar pb = ProgressBar.builder()
@@ -104,7 +85,7 @@ public class DegradeRandom {
                 try {
                     BufferedImage img = ImageIO.read(p.toFile());
                     int w = img.getWidth(), h = img.getHeight();
-                    int[] g = toGray(img);
+                    int[] g = ImageUtils.toGray(img);
                     int fill = borderMedian(g, w, h);
                     Path rel = src.relativize(p);
                     long pathSeed = rel.toString().replace('\\', '/').hashCode();
@@ -113,9 +94,9 @@ public class DegradeRandom {
                         Random rnd = new Random(pathSeed * 1_000_003L + Double.hashCode(v));
                         int[] out = window ? randomWindow(g, w, h, v / 100.0, fill, rnd)
                                 : addNoise(g, v, rnd);
-                        Path dst = dstRoot.resolve(prefix + label(v)).resolve(rel);
+                        Path dst = dstRoot.resolve(prefix + ImageUtils.label(v)).resolve(rel);
                         Files.createDirectories(dst.getParent());
-                        ImageIO.write(toImage(out, w, h), "bmp", dst.toFile());
+                        ImageIO.write(ImageUtils.toImage(out, w, h), "bmp", dst.toFile());
                     }
                 } catch (IOException e) {
                     throw new RuntimeException(p.toString(), e);

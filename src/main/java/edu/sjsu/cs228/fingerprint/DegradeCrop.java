@@ -13,14 +13,6 @@ import java.util.stream.*;
 
 public class DegradeCrop {
 
-    static int[] toGray(BufferedImage img) {
-        return DegradeBlur.toGray(img);
-    }
-
-    static int borderMedian(int[] g, int w, int h) {
-        return DegradeRandom.borderMedian(g, w, h); // NumPy averages the two middle values for even counts
-    }
-
     static BufferedImage centerMask(int[] g, int w, int h, double fraction, int fill) {
         double s = Math.sqrt(fraction);
         int kw = (int) Math.round(w * s), kh = (int) Math.round(h * s);
@@ -48,14 +40,7 @@ public class DegradeCrop {
             if (pct <= 0 || pct > 100)
                 throw new IllegalArgumentException("Percent must be in 1..100: " + pct);
 
-        List<Path> files;
-        try (Stream<Path> walk = Files.walk(src)) {
-            files = walk.filter(p -> p.toString().toLowerCase().endsWith(".bmp"))
-                    .filter(p -> {
-                        String top = src.relativize(p).getName(0).toString();
-                        return top.chars().allMatch(Character::isDigit) && Integer.parseInt(top) < subjects;
-                    }).sorted().toList();
-        }
+        List<Path> files = FingerprintFiles.collectBmpFiles(src, subjects);
         System.out.println(files.size() + " source images");
 
         try (ProgressBar pb = ProgressBar.builder()
@@ -69,8 +54,8 @@ public class DegradeCrop {
                 try {
                     BufferedImage img = ImageIO.read(p.toFile());
                     int w = img.getWidth(), h = img.getHeight();
-                    int[] g = toGray(img);
-                    int fill = borderMedian(g, w, h);
+                    int[] g = ImageUtils.toGray(img);
+                    int fill = DegradeRandom.borderMedian(g, w, h);
                     for (int pct : percents) {
                         Path out = dstRoot.resolve("CASIA-crop" + pct).resolve(src.relativize(p));
                         Files.createDirectories(out.getParent());
