@@ -9,7 +9,6 @@ import java.awt.image.*;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
-import java.util.stream.*;
 
 public class DegradeBlur {
 
@@ -92,14 +91,7 @@ public class DegradeBlur {
             if (!(s > 0 && s <= 20))
                 throw new IllegalArgumentException("Sigma must be in (0, 20]: " + s);
 
-        List<Path> files;
-        try (Stream<Path> walk = Files.walk(src)) {
-            files = walk.filter(p -> p.toString().toLowerCase().endsWith(".bmp"))
-                    .filter(p -> {
-                        String top = src.relativize(p).getName(0).toString();
-                        return top.chars().allMatch(Character::isDigit) && Integer.parseInt(top) < subjects;
-                    }).sorted().toList();
-        }
+        List<Path> files = FingerprintFiles.collectBmpFiles(src, subjects);
         System.out.println(files.size() + " source images");
 
         try (ProgressBar pb = ProgressBar.builder()

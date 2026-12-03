@@ -9,7 +9,6 @@ import java.awt.image.*;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
-import java.util.stream.*;
 
 /**
  * Usage: DegradeRandom window 80 60 40 ...   |   DegradeRandom noise 5 10 20 ...

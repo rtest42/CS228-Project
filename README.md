@@ -134,7 +134,7 @@ http://localhost:8080
 
 #### API Endpoints
 
-The demo server exposes three HTTP GET endpoints used by the browser interface. For additional implementation details, refer to [`DemoServer.java`](src/main/java/edu/sjsu/cs228/fingerprint/DemoServer.java) for the API endpoint definitions or [`index.html`](src/main/resources/public/index.html) for the frontend interface and API requests.
+The demo server exposes four HTTP GET endpoints used by the browser interface. For additional implementation details, refer to [`DemoServer.java`](src/main/java/edu/sjsu/cs228/fingerprint/DemoServer.java) for the API endpoint definitions or [`index.html`](src/main/resources/public/index.html) for the frontend interface and API requests.
 
 ## Evaluation protocol
 

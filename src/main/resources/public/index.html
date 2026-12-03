@@ -418,6 +418,7 @@
         <div class="actions">
             <button class="primary" id="previewBtn" type="button">Load previews</button>
             <button class="primary" id="evaluateBtn" type="button">Evaluate all levels</button>
+            <button class="primary" id="matchBtn" type="button">Show matched minutiae</button>
             <span id="status" role="status">Initializing...</span>
         </div>
         <div id="error" role="alert"></div>
@@ -592,18 +593,48 @@
             }
         }
 
-        function showPreview(containerId, img) {
+        function showPreview(containerId, img, pairs, side) {
             const container = $(containerId);
             container.replaceChildren();
 
-            if (img) {
-                container.appendChild(img);
-            } else {
+            if (!img) {
                 const message = document.createElement("div");
                 message.className = "placeholder";
                 message.textContent = "Image not found for this selection and level.";
                 container.appendChild(message);
+                return;
             }
+
+            const canvas = document.createElement("canvas");
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            canvas.style.cssText = "max-width:100%;max-height:380px;object-fit:contain;display:block";
+
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0);
+
+            if (pairs) {
+                ctx.strokeStyle = "red";
+                ctx.fillStyle = "red";
+                ctx.lineWidth = Math.max(2 * 0.75, canvas.width / 150);
+                const r = canvas.width / (35 * 2);
+                ctx.font = `${canvas.width / 25}px sans-serif`;
+
+                pairs.forEach((p, i) => {
+                    const pt = p[side];
+                    const color = pt.type === "BIFURCATION" ? "deepskyblue" : "red";
+                    ctx.strokeStyle = color;
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, r, 0, 2 * Math.PI);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, 1.5, 0, 2 * Math.PI);  // center dot
+                    ctx.fill();
+                    ctx.fillText(String(i + 1), pt.x + r + 2, pt.y - r);
+                });
+            }
+            container.appendChild(canvas);
         }
 
         function renderResults(data) {
@@ -678,6 +709,44 @@
 
             $("resultsPanel").classList.remove("hidden");
         }
+
+        async function showMatches() {
+            if (busy) return;
+            setError("");
+            setBusy(true);
+            setStatus("Matching...");
+
+            try {
+                const a = getSample("a");
+                const b = getSample("b");
+                const level = levelSelect.value;
+
+                const params = new URLSearchParams({
+                    level,
+                    subject: a.subject, hand: a.hand, finger: a.finger, impression: a.impression,
+                    bSubject: b.subject, bHand: b.hand, bFinger: b.finger, bImpression: b.impression
+                });
+
+                const [data, imageA, imageB] = await Promise.all([
+                    fetchJson(`/api/match?${params}`),
+                    loadImage(getImageUrl(a, level), "Fingerprint A"),
+                    loadImage(getImageUrl(b, level), "Fingerprint B")
+                ]);
+
+                $("captionA").textContent = sampleCaption(a);
+                $("captionB").textContent = sampleCaption(b);
+                showPreview("previewA", imageA, data.pairs, "a");
+                showPreview("previewB", imageB, data.pairs, "b");
+                setStatus(`Score ${data.score.toFixed(2)} - ${data.pairs.length} paired minutiae.`);
+            } catch (error) {
+                setError(`Match failed: ${error.message}`);
+                setStatus("Match failed.");
+            } finally {
+                setBusy(false);
+            }
+        }
+
+        $("matchBtn").addEventListener("click", showMatches);
 
         function addCell(row, value) {
             const cell = document.createElement("td");

@@ -1,9 +1,11 @@
 package edu.sjsu.cs228.fingerprint;
 
-import com.machinezoo.sourceafis.FingerprintImage;
-import com.machinezoo.sourceafis.FingerprintImageOptions;
-import com.machinezoo.sourceafis.FingerprintMatcher;
-import com.machinezoo.sourceafis.FingerprintTemplate;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
+import com.machinezoo.sourceafis.*;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -24,12 +26,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
@@ -52,6 +49,11 @@ public class DemoServer {
     private static final List<String> FAMILY_ORDER = List.of("clean", "crop", "rwin", "blur", "noise");
     private static final int MAX_CACHE = 4000;
     private static final Logger logger = LoggerFactory.getLogger(DemoServer.class);
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper CBOR = new ObjectMapper(new CBORFactory());
+    private static final double SOURCEAFIS_DPI = 500.0;
+    private static volatile boolean dumped = false;
 
     private record Level(String dir, String family, double value) {
     }
@@ -248,6 +250,47 @@ public class DemoServer {
         sendJson(ex, 200, evaluate(sample(q, ""), sample(q, "b")));
     }
 
+    private void serveMatch(HttpExchange ex) throws IOException {
+        Map<String, String> q = query(ex.getRequestURI());
+        Level l = level(q.getOrDefault("level", ""));
+        Path pa = sample(q, "").path(dataDir, l.dir());
+        Path pb = sample(q, "b").path(dataDir, l.dir());
+
+        if (!Files.isRegularFile(pa) || !Files.isRegularFile(pb)) {
+            sendJson(ex, 404, "{\"error\":\"Image missing at this level\"}");
+            return;
+        }
+
+        Built a = buildWithMinutiae(pa);
+        Built b = buildWithMinutiae(pb);
+
+        double score;
+        JsonNode pairing;
+        try (Capture cap = new Capture(Set.of("best-pairing"))) {
+            score = new FingerprintMatcher(a.template()).match(b.template());
+            pairing = cap.data.get("best-pairing");
+        }
+
+        if (!dumped && pairing != null) {
+            dumped = true;
+            String m = String.valueOf(a.minutiae());
+            logger.info("minutiae sample: {}", m.length() > 400 ? m.substring(0, 400) + "..." : m);
+        }
+
+        ObjectNode out = JSON.createObjectNode();
+        out.put("score", score);
+        ArrayNode pairs = out.putArray("pairs");
+
+        if (pairing != null) {
+            for (int[] p : pairsOf(pairing)) {
+                ObjectNode pair = pairs.addObject();
+                pair.set("a", point(a.minutiae(), p[0]));
+                pair.set("b", point(b.minutiae(), p[1]));
+            }
+        }
+        sendJson(ex, 200, JSON.writeValueAsString(out));
+    }
+
     private static HttpHandler guarded(Handler handler) {
         return ex -> {
             try {
@@ -292,6 +335,7 @@ public class DemoServer {
         server.createContext("/api/levels", guarded(this::serveLevels));
         server.createContext("/api/image", guarded(this::serveImage));
         server.createContext("/api/evaluate", guarded(this::serveEvaluate));
+        server.createContext("/api/match", guarded(this::serveMatch));
         server.setExecutor(Executors.newFixedThreadPool(8));
         server.start();
 
@@ -300,6 +344,62 @@ public class DemoServer {
         if (levels.isEmpty()) {
             System.out.println("Warning: no CASIA-* folders found. Run the server from the project root.");
         }
+    }
+
+    private static class Capture extends FingerprintTransparency {
+        private final Set<String> wanted;
+        final Map<String, JsonNode> data = new HashMap<>();
+
+        Capture(Set<String> wanted) { this.wanted = wanted; }
+
+        @Override
+        public boolean accepts(String key) { return wanted.contains(key); }
+
+        @Override
+        public void take(String key, String mime, byte[] bytes) {
+            try {
+                ObjectMapper m = mime != null && mime.contains("json") ? JSON : CBOR;
+                data.put(key, m.readTree(bytes));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+    }
+
+    private record Built(FingerprintTemplate template, JsonNode minutiae) {}
+
+    // Uncached on purpose: minutiae are only emitted while the template is being built.
+    private Built buildWithMinutiae(Path path) throws IOException {
+        byte[] bytes = Files.readAllBytes(path);
+        try (Capture cap = new Capture(Set.of("shuffled-minutiae"))) {
+            FingerprintTemplate t = new FingerprintTemplate(
+                    new FingerprintImage(bytes, new FingerprintImageOptions().dpi(DPI)));
+            return new Built(t, cap.data.get("shuffled-minutiae"));
+        }
+    }
+
+    private static List<int[]> pairsOf(JsonNode pairing) {
+        List<int[]> out = new ArrayList<>();
+        JsonNode root = pairing.path("root");
+        out.add(new int[]{root.path("probe").asInt(), root.path("candidate").asInt()});
+        for (JsonNode edge : pairing.path("tree")) {
+            out.add(new int[]{edge.path("probeTo").asInt(), edge.path("candidateTo").asInt()});
+        }
+        return out;
+    }
+
+    private static ObjectNode point(JsonNode template, int index) {
+        JsonNode m = template.path("minutiae").path(index);
+        JsonNode pos = m.path("position");
+        if (pos.isMissingNode()) {
+            throw new IllegalStateException("No minutia at index " + index);
+        }
+        double scale = DPI / SOURCEAFIS_DPI;
+        ObjectNode o = JSON.createObjectNode();
+        o.put("x", pos.get("x").asDouble() * scale);
+        o.put("y", pos.get("y").asDouble() * scale);
+        o.put("type", m.path("type").asText());
+        return o;
     }
 
     static void main(String[] args) throws Exception {
