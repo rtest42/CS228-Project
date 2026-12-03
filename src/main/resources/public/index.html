@@ -3,20 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Fingerprint Quality & Matching Demo</title>
+    <title>Fingerprint Matching Demo</title>
     <style>
         :root {
             color-scheme: dark;
-            --bg: #0b1020;
-            --panel: #131a2c;
-            --panel2: #192238;
-            --border: #29344d;
-            --text: #edf2ff;
-            --muted: #9ba9c4;
-            --accent: #79a8ff;
-            --accent2: #8be0c0;
-            --danger: #ff9292;
-            --radius: 14px;
+            --bg: #101522;
+            --panel: #1a2233;
+            --panel-light: #222d42;
+            --border: #354158;
+            --text: #edf1f7;
+            --muted: #aab4c5;
+            --accent: #80aaff;
+            --green: #8bd8b8;
+            --red: #ff9999;
         }
 
         * {
@@ -27,38 +26,46 @@
             margin: 0;
             background: var(--bg);
             color: var(--text);
-            font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
-        }
-
-        header {
-            padding: 28px 22px 18px;
-            border-bottom: 1px solid var(--border);
-            background: linear-gradient(135deg, #121b31, #0b1020);
+            font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
 
         header, main {
-            max-width: 1120px;
-            margin: auto;
+            width: min(1100px, 100%);
+            margin: 0 auto;
         }
 
-        .eyebrow {
-            text-transform: uppercase;
-            letter-spacing: .12em;
-            color: var(--accent);
-            font-size: 12px;
-            font-weight: 700;
-        }
-
-        h1 {
-            margin: 6px 0;
-            font-size: clamp(24px, 4vw, 34px);
-            letter-spacing: -.03em;
+        header {
+            padding: 28px 22px 20px;
+            border-bottom: 1px solid var(--border);
         }
 
         header p {
-            margin: 0;
-            color: var(--muted);
             max-width: 760px;
+            margin: 8px 0 0;
+            color: var(--muted);
+        }
+
+        h1 {
+            margin: 4px 0;
+            font-size: clamp(25px, 4vw, 34px);
+        }
+
+        h2 {
+            margin: 0 0 14px;
+            font-size: 18px;
+        }
+
+        h3 {
+            margin: 0 0 12px;
+            font-size: 15px;
+        }
+
+        .subtitle {
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
         }
 
         main {
@@ -66,34 +73,24 @@
         }
 
         .panel {
+            margin-bottom: 18px;
+            padding: 18px;
             background: var(--panel);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
-            padding: 18px;
-            margin-bottom: 18px;
+            border-radius: 12px;
         }
 
-        h2 {
-            font-size: 17px;
-            margin: 0 0 14px;
-        }
-
-        .samples {
+        .samples, .preview-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 18px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
         }
 
         .sample {
-            background: var(--panel2);
-            border: 1px solid var(--border);
-            border-radius: 12px;
             padding: 15px;
-        }
-
-        .sample h3 {
-            font-size: 15px;
-            margin: 0 0 12px;
+            background: var(--panel-light);
+            border: 1px solid var(--border);
+            border-radius: 10px;
         }
 
         .fields {
@@ -104,52 +101,83 @@
 
         label {
             display: block;
+            margin-bottom: 5px;
             color: var(--muted);
             font-size: 12px;
-            margin-bottom: 5px;
         }
 
-        select, input, button {
+        select, button {
             font: inherit;
         }
 
         select {
             width: 100%;
-            padding: 9px 10px;
-            background: #0e1526;
-            border: 1px solid var(--border);
-            border-radius: 8px;
+            padding: 9px;
             color: var(--text);
+            background: #111827;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+        }
+
+        .actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        button {
+            padding: 9px 14px;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button.primary {
+            color: #101827;
+            background: var(--accent);
+        }
+
+        button.secondary {
+            color: var(--text);
+            background: var(--panel-light);
+            border-color: var(--border);
+        }
+
+        button:disabled {
+            opacity: .55;
+            cursor: not-allowed;
         }
 
         .level-row {
             display: grid;
-            grid-template-columns: 1fr minmax(200px, 2fr);
-            gap: 14px;
+            grid-template-columns: minmax(180px, 1fr) 2fr;
             align-items: end;
+            gap: 14px;
         }
 
-        .level-info {
+        #levelDescription {
+            display: flex;
+            align-items: center;
+            min-height: 42px;
+        }
+
+        .level-info, #status {
             color: var(--muted);
             font-size: 13px;
         }
 
-        .preview-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 18px;
-            margin-top: 14px;
-        }
-
         .preview {
-            min-height: 210px;
-            border-radius: 10px;
-            border: 1px dashed var(--border);
-            background: #080c16;
             display: flex;
+            min-height: 210px;
             align-items: center;
             justify-content: center;
             overflow: hidden;
+            background: #0b101a;
+            border: 1px dashed var(--border);
+            border-radius: 9px;
         }
 
         .preview img {
@@ -159,100 +187,63 @@
             object-fit: contain;
         }
 
-        .preview .placeholder {
+        .placeholder {
+            padding: 20px;
             color: var(--muted);
             font-size: 13px;
             text-align: center;
-            padding: 20px;
         }
 
         .preview-caption {
-            font-size: 12px;
+            margin: 7px 0 0;
             color: var(--muted);
-            margin: 8px 0 0;
+            font-size: 12px;
             overflow-wrap: anywhere;
         }
 
-        .actions {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-top: 18px;
-        }
-
-        button {
-            border: 0;
-            border-radius: 9px;
-            padding: 10px 16px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .primary {
-            background: var(--accent);
-            color: #07101e;
-        }
-
-        .secondary {
-            background: var(--panel2);
-            color: var(--text);
-            border: 1px solid var(--border);
-        }
-
-        button:disabled {
-            opacity: .5;
-            cursor: wait;
-        }
-
-        #status {
-            color: var(--muted);
-            font-size: 13px;
-        }
-
         #error {
-            color: var(--danger);
             margin-top: 10px;
+            color: var(--red);
         }
 
-        .result-top {
+        .result-heading {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
             flex-wrap: wrap;
+            gap: 10px;
         }
 
         .truth {
-            border-radius: 99px;
-            padding: 5px 11px;
-            background: #24344c;
-            color: var(--accent2);
-            font-weight: 700;
+            padding: 5px 10px;
+            color: var(--green);
+            background: #263b3a;
+            border-radius: 20px;
             font-size: 13px;
+            font-weight: 600;
         }
 
         .truth.impostor {
-            color: #ffb3b3;
-            background: #442b36;
+            color: #ffb5b5;
+            background: #452e38;
         }
 
         .table-wrap {
+            margin-top: 14px;
             overflow-x: auto;
-            margin-top: 15px;
         }
 
         table {
-            border-collapse: collapse;
             width: 100%;
             min-width: 520px;
+            border-collapse: collapse;
             font-size: 13px;
         }
 
         th, td {
-            text-align: left;
-            border-bottom: 1px solid var(--border);
             padding: 10px 8px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
         }
 
         th {
@@ -261,29 +252,36 @@
         }
 
         tr.best {
-            background: #142b2a;
+            background: #18302e;
         }
 
         .bar {
             display: inline-block;
             width: 110px;
             height: 7px;
-            border-radius: 10px;
-            background: #25334b;
+            margin-right: 8px;
             overflow: hidden;
             vertical-align: middle;
-            margin-right: 8px;
+            background: #303c52;
+            border-radius: 10px;
         }
 
-        .bar > span {
+        .bar span {
             display: block;
             height: 100%;
-            width: 0;
-            background: var(--accent2);
+            background: #e05252;
+        }
+
+        .bar span.non-match {
+            background: #e05252;
+        }
+
+        .bar span.match {
+            background: #65c98b;
         }
 
         .missing {
-            color: var(--danger);
+            color: var(--red);
         }
 
         .hidden {
@@ -291,10 +289,10 @@
         }
 
         footer {
+            padding: 10px 0 24px;
             color: var(--muted);
             font-size: 12px;
             text-align: center;
-            padding: 12px 0 24px;
         }
 
         @media (max-width: 720px) {
@@ -302,80 +300,107 @@
                 padding: 14px;
             }
 
-            .samples, .preview-grid {
+            .samples, .preview-grid, .level-row {
                 grid-template-columns: 1fr;
             }
 
             .fields {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
-
-            .level-row {
-                grid-template-columns: 1fr;
-            }
         }
     </style>
 </head>
 <body>
 <header>
-    <div class="eyebrow">SourceAFIS · CASIA Fingerprint version 5</div>
-    <h1>Fingerprint Quality & Matching Demo</h1>
-    <p>Select two fingerprint samples, preview them at a degradation level, and compare SourceAFIS matching scores
-        across the available levels.</p>
+    <div class="subtitle">SourceAFIS - CASIA Fingerprint Dataset Version 5</div>
+    <h1>Fingerprint Matching Demo</h1>
+    <p>Choose two fingerprint samples, view them at different degradation levels, and compare their SourceAFIS scores.</p>
 </header>
 
 <main>
     <section class="panel">
         <h2>1. Select fingerprints</h2>
+
         <div class="samples">
             <div class="sample">
                 <h3>Fingerprint A</h3>
                 <div class="fields">
-                    <div><label for="aSubject">Subject</label><select id="aSubject"></select></div>
-                    <div><label for="aHand">Hand</label><select id="aHand">
-                        <option value="L">Left</option>
-                        <option value="R">Right</option>
-                    </select></div>
-                    <div><label for="aFinger">Finger</label><select id="aFinger">
-                        <option value="0">0 (thumb)</option>
-                        <option value="1">1 (index)</option>
-                        <option value="2">2 (middle)</option>
-                        <option value="3">3 (ring)</option>
-                    </select></div>
-                    <div><label for="aImpression">Impression</label><select id="aImpression"></select></div>
+                    <div>
+                        <label for="aSubject">Subject</label>
+                        <select id="aSubject"></select>
+                    </div>
+                    <div>
+                        <label for="aHand">Hand</label>
+                        <select id="aHand">
+                            <option value="L">Left</option>
+                            <option value="R">Right</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="aFinger">Finger</label>
+                        <select id="aFinger">
+                            <option value="0">0 (thumb)</option>
+                            <option value="1">1 (index)</option>
+                            <option value="2">2 (middle)</option>
+                            <option value="3">3 (ring)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="aImpression">Impression</label>
+                        <select id="aImpression"></select>
+                    </div>
                 </div>
             </div>
+
             <div class="sample">
                 <h3>Fingerprint B</h3>
                 <div class="fields">
-                    <div><label for="bSubject">Subject</label><select id="bSubject"></select></div>
-                    <div><label for="bHand">Hand</label><select id="bHand">
-                        <option value="L">Left</option>
-                        <option value="R">Right</option>
-                    </select></div>
-                    <div><label for="bFinger">Finger</label><select id="bFinger">
-                        <option value="0">0</option>
-                        <option value="1">1</option>
-                        <option value="2">2</option>
-                        <option value="3">3</option>
-                    </select></div>
-                    <div><label for="bImpression">Impression</label><select id="bImpression"></select></div>
+                    <div>
+                        <label for="bSubject">Subject</label>
+                        <select id="bSubject"></select>
+                    </div>
+                    <div>
+                        <label for="bHand">Hand</label>
+                        <select id="bHand">
+                            <option value="L">Left</option>
+                            <option value="R">Right</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="bFinger">Finger</label>
+                        <select id="bFinger">
+                            <option value="0">0 (thumb)</option>
+                            <option value="1">1 (index)</option>
+                            <option value="2">2 (middle)</option>
+                            <option value="3">3 (ring)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="bImpression">Impression</label>
+                        <select id="bImpression"></select>
+                    </div>
                 </div>
             </div>
         </div>
+
         <div class="actions">
             <button class="secondary" id="swapBtn" type="button">Swap A / B</button>
-            <button class="secondary" id="sameFingerBtn" type="button">Use same finger (different impressions)</button>
+            <button class="secondary" id="sameFingerBtn" type="button">Use same finger, different impressions</button>
         </div>
     </section>
 
     <section class="panel">
         <h2>2. Preview images</h2>
+
         <div class="level-row">
-            <div><label for="levelSelect">Degradation level</label><select id="levelSelect"></select></div>
-            <div class="level-info" id="levelDescription">Loading levels from server…</div>
+            <div>
+                <label for="levelSelect">Degradation level</label>
+                <select id="levelSelect"></select>
+            </div>
+            <div class="level-info" id="levelDescription">Loading degradation levels...</div>
         </div>
-        <div class="preview-grid">
+
+        <div class="preview-grid" style="margin-top: 14px;">
             <div>
                 <div class="preview" id="previewA">
                     <div class="placeholder">Fingerprint A preview</div>
@@ -389,27 +414,28 @@
                 <p class="preview-caption" id="captionB"></p>
             </div>
         </div>
+
         <div class="actions">
             <button class="primary" id="previewBtn" type="button">Load previews</button>
             <button class="primary" id="evaluateBtn" type="button">Evaluate all levels</button>
-            <span id="status" role="status">Initializing…</span>
+            <span id="status" role="status">Initializing...</span>
         </div>
         <div id="error" role="alert"></div>
     </section>
 
     <section class="panel hidden" id="resultsPanel">
-        <div class="result-top">
-            <h2 style="margin:0">3. Matching results</h2>
+        <div class="result-heading">
+            <h2 style="margin: 0;">3. Matching results</h2>
             <span class="truth" id="truthBadge"></span>
         </div>
-        <p class="level-info">Higher SourceAFIS scores generally indicate stronger similarity. Scores are shown as
-            returned by the server.</p>
+        <p class="level-info">Higher SourceAFIS scores generally mean the two samples are more similar. Scores are displayed as returned by the server.</p>
+
         <div class="table-wrap">
             <table>
                 <thead>
                 <tr>
                     <th>Level</th>
-                    <th>Family</th>
+                    <th>Method/th>
                     <th>Value</th>
                     <th>Score</th>
                     <th>Visual</th>
@@ -419,48 +445,60 @@
             </table>
         </div>
     </section>
-    <footer>Local demo server. Images and matching are provided by the Java backend.</footer>
+
+    <footer>Images and matching are handled by the local Java backend.</footer>
 </main>
 
 <script>
     (() => {
-        /**
-         * @param {string} id
-         * @returns {HTMLSelectElement}
-         */
+        const THRESHOLD = 40;
+
         const $ = (id) => document.getElementById(id);
-        const subjects = Array.from({length: 500}, (_, i) => String(i).padStart(3, "0"));
-        const impressions = Array.from({length: 5}, (_, i) => String(i));
+
+        const subjects = Array.from({ length: 500 }, (_, i) =>
+            String(i).padStart(3, "0")
+        );
+        const impressions = ["0", "1", "2", "3", "4"];
         const levels = [];
-        // const els = ["aSubject", "bSubject", "aHand", "bHand", "aFinger", "bFinger", "aImpression", "bImpression", "levelSelect"];
+
         let busy = false;
         const levelSelect = $("levelSelect");
-        const levelDescription = $("levelDescription");
 
-        function fillSelect(id, values, selected) {
-            const el = $(id);
-            el.replaceChildren();
-            values.forEach(({value, label}) => {
-                const opt = document.createElement("option");
-                opt.value = value;
-                opt.textContent = label;
-                if (value === selected) opt.selected = true;
-                el.appendChild(opt);
+        function fillSelect(id, values, selectedValue) {
+            const select = $(id);
+            select.replaceChildren();
+
+            values.forEach((item) => {
+                const option = document.createElement("option");
+                option.value = item.value;
+                option.textContent = item.label;
+
+                if (item.value === selectedValue) {
+                    option.selected = true;
+                }
+
+                select.appendChild(option);
             });
         }
 
-        function populate() {
-            ["aSubject", "bSubject"].forEach(id => fillSelect(id, subjects.map(s => ({
-                value: s,
-                label: s
-            })), id === "aSubject" ? "000" : "000"));
-            ["aImpression", "bImpression"].forEach(id => fillSelect(id, impressions.map(s => ({
-                value: s,
-                label: s
-            })), id === "aImpression" ? "0" : "1"));
+        function populateSelects() {
+            const subjectOptions = subjects.map((subject) => ({
+                value: subject,
+                label: subject
+            }));
+
+            const impressionOptions = impressions.map((impression) => ({
+                value: impression,
+                label: impression
+            }));
+
+            fillSelect("aSubject", subjectOptions, "000");
+            fillSelect("bSubject", subjectOptions, "000");
+            fillSelect("aImpression", impressionOptions, "0");
+            fillSelect("bImpression", impressionOptions, "1");
         }
 
-        function sample(prefix) {
+        function getSample(prefix) {
             return {
                 subject: $(prefix + "Subject").value,
                 hand: $(prefix + "Hand").value,
@@ -469,12 +507,16 @@
             };
         }
 
-        function queryParams(s, extra = {}) {
-            return new URLSearchParams({...s, ...extra}).toString();
+        function makeQuery(sample, extra = {}) {
+            return new URLSearchParams({
+                ...sample,
+                ...extra
+            }).toString();
         }
 
-        function sampleCaption(s) {
-            return `Subject ${s.subject} · ${s.hand === "L" ? "Left" : "Right"} hand · Finger ${s.finger} · Impression ${s.impression}`;
+        function sampleCaption(sample) {
+            const hand = sample.hand === "L" ? "Left" : "Right";
+            return `Subject ${sample.subject} - ${hand} hand - Finger ${sample.finger} - Impression ${sample.impression}`;
         }
 
         function setStatus(message) {
@@ -487,86 +529,160 @@
 
         function setBusy(value) {
             busy = value;
-            ["previewBtn", "evaluateBtn", "swapBtn", "sameFingerBtn"].forEach(id => $(id).disabled = value);
+
+            ["previewBtn", "evaluateBtn", "swapBtn", "sameFingerBtn"].forEach((id) => {
+                $(id).disabled = value;
+            });
         }
 
         async function fetchJson(url) {
             const response = await fetch(url);
+
             if (!response.ok) {
-                const text = await response.text();
-                throw new Error(text || `HTTP ${response.status}`);
+                const message = await response.text();
+                throw new Error(message || `HTTP ${response.status}`);
             }
+
             return response.json();
         }
 
-        function imageUrl(s, level) {
-            return `/api/image?${queryParams(s, {level})}`;
+        function getImageUrl(sample, level) {
+            return `/api/image?${makeQuery(sample, { level })}`;
         }
 
-        async function loadPreview() {
-            if (busy) return;
-            setError("");
-            setBusy(true);
-            setStatus("Loading image previews…");
-            const a = sample("a"), b = sample("b"), level = levelSelect.value;
-            $("captionA").textContent = sampleCaption(a);
-            $("captionB").textContent = sampleCaption(b);
-            const load = (id, src, label) => new Promise(resolve => {
+        function loadImage(src, alt) {
+            return new Promise((resolve) => {
                 const img = new Image();
-                img.alt = label;
+                img.alt = alt;
                 img.onload = () => resolve(img);
                 img.onerror = () => resolve(null);
                 img.src = src;
             });
-            const [ia, ib] = await Promise.all([
-                load("previewA", imageUrl(a, level), "Fingerprint A"),
-                load("previewB", imageUrl(b, level), "Fingerprint B")
-            ]);
-            [["previewA", ia], ["previewB", ib]].forEach(([id, img]) => {
-                const container = $(id);
-                container.replaceChildren();
-                if (img) container.appendChild(img);
-                else container.innerHTML = '<div class="placeholder">Image not found for this selection and level.</div>';
-            });
-            setStatus("Preview loaded (or missing image indicated).");
-            setBusy(false);
+        }
+
+        async function loadPreview() {
+            if (busy) return;
+
+            setError("");
+            setBusy(true);
+            setStatus("Loading previews...");
+
+            try {
+                const a = getSample("a");
+                const b = getSample("b");
+                const level = levelSelect.value;
+
+                $("captionA").textContent = sampleCaption(a);
+                $("captionB").textContent = sampleCaption(b);
+
+                const [imageA, imageB] = await Promise.all([
+                    loadImage(getImageUrl(a, level), "Fingerprint A"),
+                    loadImage(getImageUrl(b, level), "Fingerprint B")
+                ]);
+
+                showPreview("previewA", imageA);
+                showPreview("previewB", imageB);
+
+                setStatus("Preview loaded.");
+            } catch (error) {
+                setError(`Could not load previews: ${error.message}`);
+                setStatus("Preview request failed.");
+            } finally {
+                setBusy(false);
+            }
+        }
+
+        function showPreview(containerId, img) {
+            const container = $(containerId);
+            container.replaceChildren();
+
+            if (img) {
+                container.appendChild(img);
+            } else {
+                const message = document.createElement("div");
+                message.className = "placeholder";
+                message.textContent = "Image not found for this selection and level.";
+                container.appendChild(message);
+            }
         }
 
         function renderResults(data) {
             const badge = $("truthBadge");
             badge.textContent = `Pair type: ${data.truth}`;
-            // badge.className = "truth" + (data.truth === "impostor" ? " impostor" : "");
-            badge.className = "truth";
             badge.classList.toggle("impostor", data.truth === "impostor");
-            const meta = new Map(levels.map(l => [l.dir, l]));
-            const valid = data.results.filter(r => typeof r.score === "number");
-            const maxScore = valid.reduce((m, r) => Math.max(m, r.score), 0);
-            const bestDir = valid.reduce((best, r) => !best || r.score > best.score ? r : best, null)?.dir;
+
+            const levelInfo = new Map(levels.map((level) => [level.dir, level]));
+            const validScores = data.results.filter((result) =>
+                typeof result.score === "number" && Number.isFinite(result.score)
+            );
+
+            const maxScore = validScores.reduce(
+                (highest, result) => Math.max(highest, result.score),
+                0
+            );
+
+            const bestResult = validScores.reduce((best, result) => {
+                if (!best || result.score > best.score) return result;
+                return best;
+            }, null);
+
             const body = $("resultsBody");
             body.replaceChildren();
-            data.results.forEach(r => {
-                const level = meta.get(r.dir) || {};
-                const tr = document.createElement("tr");
-                // if (r.dir === bestDir) tr.className = "best";
-                tr.classList.toggle("best", r.dir === bestDir);
-                const score = Number.isFinite(r.score) ? r.score.toFixed(2) : "—";
-                const barPct = maxScore > 0 && Number.isFinite(r.score) ? Math.max(0, Math.min(100, r.score / maxScore * 100)) : 0;
-                if (!r.missing) {
-                    tr.querySelector(".bar-fill").style.width = `${barPct}%`;
+
+            data.results.forEach((result) => {
+                const info = levelInfo.get(result.dir) || {};
+                const row = document.createElement("tr");
+
+                if (bestResult && result.dir === bestResult.dir && bestResult.score >= THRESHOLD) {
+                    row.classList.add("best");
                 }
-                const imageCell = r.missing
-                    ? '<span class="missing">Missing image</span>'
-                    : `<span class="bar"><span style="width:${barPct}%"></span></span>`;
-                tr.innerHTML = `
-                  <td>${r.dir}</td>
-                  <td>${level.family ?? "—"}</td>
-                  <td>${level.value ?? "—"}</td>
-                  <td>${score}</td>
-                  <td>${imageCell}</td>
-                `;
-                body.appendChild(tr);
+
+                addCell(row, result.dir);
+                addCell(row, info.family ?? "—");
+                addCell(row, info.value ?? "—");
+
+                const score = Number.isFinite(result.score)
+                    ? result.score.toFixed(2)
+                    : "—";
+                addCell(row, score);
+
+                const visualCell = document.createElement("td");
+
+                if (result.missing) {
+                    const missing = document.createElement("span");
+                    missing.className = "missing";
+                    missing.textContent = "Missing image";
+                    visualCell.appendChild(missing);
+                } else if (Number.isFinite(result.score)) {
+                    const bar = document.createElement("span");
+                    bar.className = "bar";
+
+                    const fill = document.createElement("span");
+                    const percentage = Math.max(0, Math.min(100, result.score));
+
+                    fill.style.width = `${percentage}%`;
+
+                    fill.classList.add(result.score < THRESHOLD ? "non-match" : "match");
+                    bar.appendChild(fill);
+
+                    fill.style.width = `${percentage}%`;
+                    bar.appendChild(fill);
+                    visualCell.appendChild(bar);
+                } else {
+                    visualCell.textContent = "—";
+                }
+
+                row.appendChild(visualCell);
+                body.appendChild(row);
             });
+
             $("resultsPanel").classList.remove("hidden");
+        }
+
+        function addCell(row, value) {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
         }
 
         async function evaluate() {
@@ -574,17 +690,16 @@
 
             setError("");
             setBusy(true);
-            setStatus("Matching across all available levels…");
+            setStatus("Evaluating fingerprints...");
 
-            const a = sample("a");
-            const b = sample("b");
+            const a = getSample("a");
+            const b = getSample("b");
 
             const params = new URLSearchParams({
                 subject: a.subject,
                 hand: a.hand,
                 finger: a.finger,
                 impression: a.impression,
-
                 bSubject: b.subject,
                 bHand: b.hand,
                 bFinger: b.finger,
@@ -595,59 +710,94 @@
                 const data = await fetchJson(`/api/evaluate?${params}`);
                 renderResults(data);
                 setStatus(`Finished: ${data.results.length} level(s) evaluated.`);
-            } catch (e) {
-                setError(`Evaluation failed: ${e.message}`);
-                setStatus("Request failed.");
+            } catch (error) {
+                setError(`Evaluation failed: ${error.message}`);
+                setStatus("Evaluation failed.");
             } finally {
                 setBusy(false);
             }
         }
 
         function updateLevelDescription() {
-            const l = levels.find(x => x.dir === levelSelect.value);
-            if (!l) {
-                levelDescription.textContent = "No degradation levels found.";
+            const level = levels.find((item) => item.dir === levelSelect.value);
+
+            if (!level) {
+                $("levelDescription").textContent = "No degradation levels found.";
                 return;
             }
-            const family = l.family === "clean" ? "Original / clean image" :
-                l.family === "crop" ? "Crop degradation" :
-                    l.family === "rwin" ? "Random-window degradation" :
-                        l.family === "blur" ? "Blur degradation" :
-                            l.family === "noise" ? "Noise degradation" : l.family;
-            levelDescription.textContent = `${family} · parameter ${l.value}`;
+
+            let description = level.family;
+
+            switch (level.family) {
+                case "clean":
+                    description = "Original image";
+                    break;
+                case "crop":
+                    description = "Crop degradation";
+                    break;
+                case "rwin":
+                    description = "Random window degradation";
+                    break;
+                case "blur":
+                    description = "Blur degradation";
+                    break;
+                case "noise":
+                    description = "Noise degradation";
+                    break;
+            }
+
+            $("levelDescription").textContent =
+                `${description} - parameter ${level.value}`;
         }
 
         async function init() {
-            populate();
+            populateSelects();
+
             try {
                 const data = await fetchJson("/api/levels");
-                levels.splice(0, levels.length, ...data);
-                fillSelect("levelSelect", levels.map(l => ({value: l.dir, label: l.dir})), levels[0]?.dir);
+                levels.push(...data);
+
+                fillSelect(
+                    "levelSelect",
+                    levels.map((level) => ({
+                        value: level.dir,
+                        label: level.dir
+                    })),
+                    levels[0]?.dir
+                );
+
                 updateLevelDescription();
                 setStatus(`${levels.length} degradation level(s) found.`);
-            } catch (e) {
-                setStatus("Could not load levels.");
-                setError(`Unable to fetch /api/levels: ${e.message}`);
+            } catch (error) {
+                setStatus("Could not load degradation levels.");
+                setError(`Unable to fetch /api/levels: ${error.message}`);
             }
         }
 
         $("previewBtn").addEventListener("click", loadPreview);
         $("evaluateBtn").addEventListener("click", evaluate);
         levelSelect.addEventListener("change", updateLevelDescription);
+
         $("swapBtn").addEventListener("click", () => {
-            const a = sample("a"), b = sample("b");
-            ["Subject", "Hand", "Finger", "Impression"].forEach(k => {
-                const lower = k.toLowerCase();
-                $(`a${k}`).value = b[lower];
-                $(`b${k}`).value = a[lower];
+            const a = getSample("a");
+            const b = getSample("b");
+
+            ["Subject", "Hand", "Finger", "Impression"].forEach((field) => {
+                const key = field.toLowerCase();
+                $(`a${field}`).value = b[key];
+                $(`b${field}`).value = a[key];
             });
         });
+
         $("sameFingerBtn").addEventListener("click", () => {
             $("bSubject").value = $("aSubject").value;
             $("bHand").value = $("aHand").value;
             $("bFinger").value = $("aFinger").value;
-            $("bImpression").value = String(($("aImpression").value * 1 + 1) % 5);
+
+            const nextImpression = (Number($("aImpression").value) + 1) % impressions.length;
+            $("bImpression").value = String(nextImpression);
         });
+
         init();
     })();
 </script>
