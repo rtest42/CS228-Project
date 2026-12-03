@@ -54,7 +54,7 @@ public class FingerprintImporter {
     private static final String INSERT_SQL = """
             INSERT INTO fingerprints (dataset, subject_id, finger_id, impression, template)
             VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT (dataset, subject_id, finger_id, impression) DO NOTHING
+            ON CONFLICT (dataset, subject_id, finger_id, impression) DO UPDATE SET template = EXCLUDED.template
             """;
 
     private final ConnectionSupplier connectionSupplier;
