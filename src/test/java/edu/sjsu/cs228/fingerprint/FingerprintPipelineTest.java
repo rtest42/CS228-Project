@@ -6,7 +6,6 @@ class FingerprintPipelineTest {
 
     @Test
     void testCompleteFingerprintPipeline() throws Exception {
-
         // 1. Generate degraded images
         new DegradeExperimentTest().testDegradation();
 

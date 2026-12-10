@@ -18,39 +18,85 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * Imports fingerprint images into a PostgreSQL database by extracting
+ * fingerprint templates using the SourceAFIS library.
+ *
+ * This class supports configurable datasets, image resolutions, file extensions,
+ * and metadata extraction patterns. Fingerprint images are processed
+ * in parallel, converted into serialized templates, and inserted into
+ * the database using JDBC batch operations.
+ *
+ * Database connections can be provided through a connection pool,
+ * JDBC credentials, or a custom connection supplier.
+ */
 public class FingerprintImporter {
 
+    /**
+     * Functional interface for supplying database connections. Allows the
+     * importer to obtain database connections from different sources.
+     */
     @FunctionalInterface
     public interface ConnectionSupplier {
+        /**
+         * Obtains a database connection.
+         *
+         * @return a database connection
+         * @throws SQLException if a database connection cannot be established
+         */
         Connection get() throws SQLException;
     }
 
+    /**
+     * Stores the configuration required to import a fingerprint dataset.
+     *
+     * @param datasetName the name used to identify the dataset in the database
+     * @param rootDir the root directory containing the fingerprint images
+     * @param dpi the resolution of the source fingerprint images
+     * @param allowedExtensions the set of permitted file extensions,
+     *                          excluding the leading period
+     * @param metadataExtractor the function used to extract fingerprint
+     *                          metadata from relative file paths
+     */
     public record DatasetConfig(
             String datasetName,
             Path rootDir,
             double dpi,
             Set<String> allowedExtensions,
-            Function<Path, FingerprintImporter.FingerprintMetadata> metadataExtractor
-    ) {
+            Function<Path, FingerprintImporter.FingerprintMetadata> metadataExtractor) {
     }
 
+    /**
+     * Stores the identifying metadata associated with a fingerprint image.
+     *
+     * @param subjectId the identifier of the person associated with the fingerprint
+     * @param fingerId the identifier of the finger being scanned
+     * @param impression the impression number of the fingerprint image
+     */
     public record FingerprintMetadata(
             String subjectId,
             String fingerId,
-            int impression
-    ) {
+            int impression) {
     }
 
+    /**
+     * Represents a fingerprint record prepared for database insertion.
+     *
+     * @param dataset the dataset name
+     * @param meta the fingerprint identification metadata
+     * @param templateBytes the serialized SourceAFIS fingerprint template
+     */
     private record FingerprintRecord(
             String dataset,
             FingerprintMetadata meta,
-            byte[] templateBytes
-    ) {
+            byte[] templateBytes) {
     }
 
+    // UPSERT on conflict. Changed from doing nothing when conflicts occur.
     private static final String INSERT_SQL = """
             INSERT INTO fingerprints (dataset, subject_id, finger_id, impression, template)
             VALUES (?, ?, ?, ?, ?)
@@ -61,17 +107,42 @@ public class FingerprintImporter {
     private final int batchSize;
     private static final int DEFAULT_BATCH_SIZE = 512;
 
-    // Constructor 1: Use with a connection pool (e.g., HikariDataSource)
+    /**
+     * Creates an importer using a DataSource for database connections.
+     * <p>
+     * This constructor is suitable for applications using connection
+     * pools, such as HikariCP.
+     *
+     * @param dataSource the data source used to obtain database connections
+     */
     public FingerprintImporter(DataSource dataSource) {
         this(dataSource::getConnection, DEFAULT_BATCH_SIZE);
     }
 
-    // Constructor 2: Use with JDBC URL/credentials
+    /**
+     * Creates an importer using a JDBC URL and database credentials.
+     * <p>
+     * Connections are established directly through DriverManager.
+     *
+     * @param jdbcUrl the JDBC connection URL
+     * @param user the database username
+     * @param password the database password
+     */
     public FingerprintImporter(String jdbcUrl, String user, String password) {
         this(() -> DriverManager.getConnection(jdbcUrl, user, password), DEFAULT_BATCH_SIZE);
     }
 
-    // Constructor 3: Full control over ConnectionSupplier and batchSize
+    /**
+     * Creates an importer with a custom connection supplier and batch size.
+     * <p>
+     * This constructor provides control over how database connections
+     * are obtained and how many records are inserted per batch.
+     *
+     * @param connectionSupplier the function used to obtain database connections
+     * @param batchSize the maximum number of records inserted per batch
+     * @throws NullPointerException if connectionSupplier is null
+     * @throws IllegalArgumentException if batchSize is not a positive integer
+     */
     public FingerprintImporter(ConnectionSupplier connectionSupplier, int batchSize) {
         this.connectionSupplier = Objects.requireNonNull(connectionSupplier);
         if (batchSize <= 0) {
@@ -81,9 +152,24 @@ public class FingerprintImporter {
     }
 
     /**
-     * Helper to create a path parser using named regex groups:
-     * Required: (?<subject>...) and (?<impression>...)
-     * Optional: (?<finger>...) - defaults to "0" if omitted
+     * Creates a metadata extraction function using a regular expression
+     * with named capture groups.
+     * <p>
+     * The regular expression must contain the following named groups:
+     * <ul>
+     *     <li>{@code subject}: identifies the subject.</li>
+     *     <li>{@code impression}: identifies the impression number.</li>
+     *     <li>{@code finger}: optionally identifies the finger.</li>
+     * </ul>
+     * <p>
+     * If the {@code finger} group is omitted, its value defaults to {@code "0"}.
+     * <p>
+     * The expression is compiled without case sensitivity and must
+     * match the entire normalized relative file path.
+     *
+     * @param regex the regular expression containing the named capture groups
+     * @return a function that extracts fingerprint metadata from relative paths
+     * @throws PatternSyntaxException if the regular expression contains invalid syntax
      */
     public Function<Path, FingerprintMetadata> createRegexParser(String regex) {
         Pattern pattern = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
@@ -104,6 +190,24 @@ public class FingerprintImporter {
         };
     }
 
+    /**
+     * Imports all eligible fingerprint images from the specified dataset.
+     * <p>
+     * The import process consists of the following steps:
+     * <ol>
+     *     <li>Collects image files matching the configured extensions.</li>
+     *     <li>Extracts fingerprint metadata from each relative file path.</li>
+     *     <li>Converts images into SourceAFIS fingerprint templates.</li>
+     *     <li>Inserts the serialized templates into PostgreSQL in batches.</li>
+     * </ol>
+     * <p>
+     * Image extraction is performed in parallel, while database
+     * insertion uses the configured batch size.
+     *
+     * @param config the configuration describing the dataset to import
+     * @throws Exception if file collection, template extraction, or
+     *                   database insertion fails
+     */
     public void importDataset(DatasetConfig config) throws Exception {
         long start = System.currentTimeMillis();
 
@@ -123,11 +227,9 @@ public class FingerprintImporter {
             records = files.parallelStream()
                     .map(path -> {
                         FingerprintRecord record = extractRecord(config, path);
-
                         synchronized (pb) {
                             pb.step();
                         }
-
                         return record;
                     })
                     .toList();
@@ -139,6 +241,15 @@ public class FingerprintImporter {
                 config.datasetName(), records.size(), (System.currentTimeMillis() - start) / 1000.0);
     }
 
+    /**
+     * Recursively collects regular files from the configured dataset
+     * directory that have an allowed file extension.
+     *
+     * @param config the dataset configuration containing the root directory
+     *               and permitted file extensions
+     * @return a list of matching file paths
+     * @throws Exception if an I/O error occurs while traversing the directory
+     */
     private List<Path> collectFiles(DatasetConfig config) throws Exception {
         try (Stream<Path> walk = Files.walk(config.rootDir())) {
             return walk
@@ -148,6 +259,18 @@ public class FingerprintImporter {
         }
     }
 
+    /**
+     * Reads a fingerprint image, extracts its metadata, and generates
+     * a serialized SourceAFIS fingerprint template.
+     *
+     * @param config the dataset configuration containing image resolution
+     *               and metadata extraction settings
+     * @param fullPath the path to the fingerprint image
+     * @return a fingerprint record containing the serialized template
+     *         and its associated metadata
+     * @throws RuntimeException if the image cannot be read, metadata
+     *                          extraction fails, or template generation fails
+     */
     private FingerprintRecord extractRecord(DatasetConfig config, Path fullPath) {
         Path relativePath = config.rootDir().relativize(fullPath);
         FingerprintMetadata meta = config.metadataExtractor().apply(relativePath);
@@ -165,6 +288,12 @@ public class FingerprintImporter {
         }
     }
 
+    /**
+     * Inserts fingerprint records into PostgreSQL using JDBC batch operations.
+     *
+     * @param records the fingerprint records to insert
+     * @throws SQLException if a database operation fails
+     */
     private void insertBatch(List<FingerprintRecord> records) throws SQLException {
         try (Connection conn = connectionSupplier.get();
              ProgressBar pb = ProgressBar.builder()
@@ -205,12 +334,40 @@ public class FingerprintImporter {
         }
     }
 
+    /**
+     * Determines whether a file has one of the permitted extensions.
+     * <p>
+     * The file extension is compared in lowercase, without requiring
+     * the extension values to include a leading period.
+     *
+     * @param path the file path to examine
+     * @param extensions the set of permitted file extensions
+     * @return true if the file has an allowed extension; false otherwise
+     */
     private boolean hasAllowedExtension(Path path, Set<String> extensions) {
         String name = path.getFileName().toString().toLowerCase();
         int dot = name.lastIndexOf('.');
         return dot != -1 && extensions.contains(name.substring(dot + 1));
     }
 
+    /**
+     * Configures the database connection, constructs the dataset
+     * configuration from command-line arguments, and imports the
+     * specified fingerprint dataset.
+     *
+     * <p>Supported command-line options include:
+     * <ul>
+     *     <li>{@code --dataset}: dataset name.</li>
+     *     <li>{@code --path}: root directory containing fingerprint images.</li>
+     *     <li>{@code --dpi}: source image resolution.</li>
+     *     <li>{@code --extensions}: comma-separated list of allowed extensions.</li>
+     *     <li>{@code --pattern}: regular expression used to extract metadata.</li>
+     * </ul>
+     *
+     * @param args command-line arguments specifying dataset import settings
+     * @throws Exception if configuration, template extraction, or database
+     *                   insertion fails
+     */
     static void main(String[] args) throws Exception {
         DatabaseConfig db = DatabaseConfig.fromEnvironment();
 
@@ -241,6 +398,16 @@ public class FingerprintImporter {
         importer.importDataset(casiaConfig);
     }
 
+    /**
+     * Parses command-line arguments into key-value option pairs.
+     * <p>
+     * Options must use the format {@code --key value}. Every option
+     * must be followed by a value that does not begin with {@code --}.
+     *
+     * @param args the command-line arguments to parse
+     * @return a map containing the parsed option names and their values
+     * @throws IllegalArgumentException if an option is missing its value
+     */
     private Map<String, String> parseArgs(String[] args) {
         Map<String, String> options = new HashMap<>();
 

@@ -10,8 +10,27 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 
+/**
+ * Generates cropped fingerprint images by masking the outer portions
+ * of each image while preserving a centered region.
+ */
 public class DegradeCrop {
 
+    /**
+     * Creates a grayscale image that preserves a centered portion of the original value and
+     * replaces the remaining pixels with a specified fill value.
+     *
+     * The retained region is calculated using the square root of the specified fraction so that
+     * the retained area approximately matches the requested percentage of the original image.
+     *
+     * @param g the one-dimensional array containing grayscale pixel values
+     * @param w the width of the original image
+     * @param h the height of the original image
+     * @param fraction the fraction of the image area to retain between 0 and 1
+     * @param fill the grayscale value used to fill pixels outside the retained region
+     * @return a grayscale image containing the centered retained region with
+     * the surrounding area filled with the specified value
+     */
     static BufferedImage centerMask(int[] g, int w, int h, double fraction, int fill) {
         double s = Math.sqrt(fraction);
         int kw = (int) Math.round(w * s), kh = (int) Math.round(h * s);
@@ -27,6 +46,17 @@ public class DegradeCrop {
         return out;
     }
 
+    /**
+     * Processes fingerprint images by masking their outer regions and preserving different percentages
+     * of their centered areas.
+     * <p>
+     * Source images are converted to grayscale, cropped using specified percentages, and saved to
+     * a corresponding output directory.
+     *
+     * @param args optional command-line arguments specifying the percentages of the image area to retain
+     * @throws IOException if an I/O error occurs while reading or processing files
+     * @throws IllegalArgumentException if a percentage is not in [1, 100]
+     */
     static void main(String[] args) throws IOException {
         Path src = Path.of("data/CASIA-FingerprintV5(BMP)").toAbsolutePath().normalize();
         Path dstRoot = Path.of("data").toAbsolutePath().normalize();

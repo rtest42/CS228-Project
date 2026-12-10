@@ -5,18 +5,17 @@ type: software
 authors:
   - family-names: "Li"
     given-names: "Royce"
-    # orcid: "https://orcid.org/0000-0000-0000-0000"
   - family-names: "Kandell"
     given-names: "Evan"
     affiliation: "San José State University"
 repository-code: "https://github.com/rtest42/CS228-Project"
 license: MIT
-# version: "1.0.0"
-# date-released: 2026-11-28
+version: "1.0.0"
+date-released: 2026-12-10
 abstract: >-
   Measures how much a fingerprint image can be degraded (centered crop,
   random window, Gaussian blur, additive noise) before SourceAFIS matching
-  breaks down, using subjects 000-099 of CASIA-FingerprintV5.
+  breaks down.
 keywords:
   - fingerprint
   - biometrics
