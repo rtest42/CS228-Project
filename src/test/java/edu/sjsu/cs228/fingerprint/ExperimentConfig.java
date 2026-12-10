@@ -20,28 +20,21 @@ public final class ExperimentConfig {
                 .getResourceAsStream("experiment.properties")) {
 
             if (input == null) {
-                throw new IllegalStateException(
-                        "experiment.properties not found in test resources"
-                );
+                throw new IllegalStateException("experiment.properties not found in test resources");
             }
 
             properties.load(input);
             return properties;
 
         } catch (IOException e) {
-            throw new IllegalStateException(
-                    "Failed to load experiment.properties", e
-            );
+            throw new IllegalStateException("Failed to load experiment.properties", e);
         }
     }
 
     public static double[] getDoubles(String key) {
         String value = PROPERTIES.getProperty(key);
-
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Missing experiment property: " + key
-            );
+            throw new IllegalArgumentException("Missing experiment property: " + key);
         }
 
         return Arrays.stream(value.split(","))

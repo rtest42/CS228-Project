@@ -1,4 +1,3 @@
-
 package edu.sjsu.cs228.fingerprint;
 
 import com.machinezoo.sourceafis.FingerprintTemplate;
@@ -13,31 +12,27 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.Set;
 import java.util.stream.Stream;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class FingerprintImporterTest {
 
-    private static final Path SOURCE =
-            Path.of("target/test-degraded");
+    private static final Path SOURCE = Path.of("target/test-degraded");
 
     private static final double DPI = 512;
 
-    private static final Set<String> EXTENSIONS =
-            Set.of("png", "tif", "tiff");
+    private static final Set<String> EXTENSIONS = Set.of("png", "tif", "tiff");
 
     private static final String FILENAME_PATTERN =
             "(?:.*/)?(?<subject>\\d{3})_" +
                     "(?<finger>[LR]\\d)_" +
                     "(?<impression>\\d+)\\.(png|tif|tiff)$";
 
-    private static final Dotenv DOTENV = Dotenv.configure()
-            .ignoreIfMissing()
-            .load();
+    private static final Dotenv DOTENV = Dotenv.configure().ignoreIfMissing().load();
 
     @Test
     void testFingerprintImport() throws Exception {
-
         // PostgreSQL configuration
         String host = env("DB_HOST", "localhost");
         String port = env("DB_PORT", "5432");
@@ -49,28 +44,22 @@ class FingerprintImporterTest {
                 "jdbc:postgresql://" + host + ":" + port + "/" + database
                         + "?reWriteBatchedInserts=true";
 
-        assertTrue(Files.isDirectory(SOURCE),
-                "Degraded image directory does not exist. Run DegradeExperiment first.");
+        assertTrue(Files.isDirectory(SOURCE), "Degraded image directory does not exist. Run DegradeExperiment first.");
 
-        FingerprintImporter importer =
-                new FingerprintImporter(jdbcUrl, user, password);
+        FingerprintImporter importer = new FingerprintImporter(jdbcUrl, user, password);
 
         var metadataParser = importer.createRegexParser(FILENAME_PATTERN);
 
         try (Stream<Path> directories = Files.list(SOURCE)) {
-
             var variants = directories
                     .filter(Files::isDirectory)
                     .sorted()
                     .toList();
 
-            assertFalse(variants.isEmpty(),
-                    "No degradation datasets found.");
+            assertFalse(variants.isEmpty(), "No degradation datasets found.");
 
             for (Path variant : variants) {
-
-                String datasetName =
-                        "Synthetic-" + variant.getFileName();
+                String datasetName = "Synthetic-" + variant.getFileName();
 
                 long expectedCount;
 
@@ -99,40 +88,28 @@ class FingerprintImporterTest {
                 importer.importDataset(config);
 
                 // Verify PostgreSQL records
-                long actualCount = countRecords(
-                        jdbcUrl, user, password, datasetName
-                );
+                long actualCount = countRecords(jdbcUrl, user, password, datasetName);
 
-                assertEquals(expectedCount, actualCount,
-                        "Incorrect number of imported records for " + datasetName);
+                assertEquals(expectedCount, actualCount, "Incorrect number of imported records for " + datasetName);
 
                 // Verify that a stored template can be deserialized
-                byte[] templateBytes = getFirstTemplate(
-                        jdbcUrl, user, password, datasetName
-                );
+                byte[] templateBytes = getFirstTemplate(jdbcUrl, user, password, datasetName);
 
                 assertNotNull(templateBytes);
                 assertTrue(templateBytes.length > 0);
 
-                FingerprintTemplate template =
-                        new FingerprintTemplate(templateBytes);
+                FingerprintTemplate template = new FingerprintTemplate(templateBytes);
 
                 assertNotNull(template);
 
-                System.out.printf(
-                        "%s: successfully imported %d templates.%n",
-                        datasetName, actualCount
-                );
+                System.out.printf("%s: successfully imported %d templates.%n", datasetName, actualCount);
             }
         }
     }
 
     private static void validateMetadata(
             Path root,
-            java.util.function.Function<Path,
-                    FingerprintImporter.FingerprintMetadata> parser
-    ) throws Exception {
-
+            Function<Path, FingerprintImporter.FingerprintMetadata> parser) throws Exception {
         try (Stream<Path> files = Files.walk(root)) {
             files.filter(Files::isRegularFile)
                     .filter(FingerprintImporterTest::isSupportedImage)
@@ -149,29 +126,18 @@ class FingerprintImporterTest {
     }
 
     private static boolean isSupportedImage(Path path) {
-        String name = path.getFileName()
-                .toString()
-                .toLowerCase();
-
-        return EXTENSIONS.stream()
-                .anyMatch(ext -> name.endsWith("." + ext));
+        String name = path.getFileName().toString().toLowerCase();
+        return EXTENSIONS.stream().anyMatch(ext -> name.endsWith("." + ext));
     }
 
-    private static long countRecords(
-            String jdbcUrl,
-            String user,
-            String password,
-            String dataset
-    ) throws Exception {
-
+    private static long countRecords(String jdbcUrl, String user, String password, String dataset) throws Exception {
         String sql = """
                 SELECT COUNT(*)
                 FROM fingerprints
                 WHERE dataset = ?
                 """;
 
-        try (Connection conn =
-                     DriverManager.getConnection(jdbcUrl, user, password);
+        try (Connection conn = DriverManager.getConnection(jdbcUrl, user, password);
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, dataset);
@@ -183,13 +149,7 @@ class FingerprintImporterTest {
         }
     }
 
-    private static byte[] getFirstTemplate(
-            String jdbcUrl,
-            String user,
-            String password,
-            String dataset
-    ) throws Exception {
-
+    private static byte[] getFirstTemplate(String jdbcUrl, String user, String password, String dataset) throws Exception {
         String sql = """
                 SELECT template
                 FROM fingerprints

@@ -17,13 +17,53 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * Evaluates fingerprint recognition performance using templates stored
+ * in a PostgreSQL database.
+ * <p>
+ * Fingerprint templates are loaded from a specified dataset and compared
+ * against one another using SourceAFIS. Matching scores are separated
+ * into genuine and impostor distributions based on fingerprint identity.
+ * <p>
+ * The class supports calculating score histograms, evaluating matching
+ * performance at different thresholds, estimating the Equal Error Rate
+ * (EER), and exporting histogram data to a CSV file.
+ */
 public class FingerprintEvaluator {
 
+    /**
+     * Number of integer score buckets used to store fingerprint matching
+     * scores, covering values from 0 through 2000.
+     * Scores exceeding the maximum bucket are placed in the final bucket.
+     */
     private static final int BUCKETS = 2001; // integer score buckets 0..2000 (higher scores clamp)
 
+    // Loaded fingerprint templates used for matching
     private final FingerprintTemplate[] templates;
+
+    // Identity identifier associated with each fingerprint template
     private final int[] identity; // same value => same finger (genuine pair)
 
+    /**
+     * Loads fingerprint templates from a PostgreSQL database for the
+     * specified dataset.
+     * <p>
+     * Only subjects with identifiers below 100 are included to limit
+     * the number of fingerprint comparisons. Templates are grouped by
+     * dataset, subject, and finger identifiers to determine whether
+     * comparisons are classified as genuine or impostor.
+     * <p>
+     * Database records are fetched using cursor-based retrieval, and
+     * the resulting fingerprint templates are deserialized in parallel.
+     *
+     * @param jdbcUrl the JDBC connection URL for the PostgreSQL database
+     * @param user the database username
+     * @param password the database password
+     * @param datasetName the name of the fingerprint dataset to evaluate
+     * @throws SQLException if a database access error occurs
+     * @throws IllegalStateException if no fingerprint templates are found
+     *                               for the specified dataset
+     */
     public FingerprintEvaluator(String jdbcUrl, String user, String password, String datasetName) throws SQLException {
         List<byte[]> blobs = new ArrayList<>();
         List<Integer> ids = new ArrayList<>();
@@ -65,9 +105,39 @@ public class FingerprintEvaluator {
         System.out.printf("[%s] Loaded %d templates, %d distinct fingers.%n", datasetName, templates.length, identityMap.size());
     }
 
+    /**
+     * Stores the genuine and impostor fingerprint matching score histograms.
+     * <p>
+     * Each array contains the number of comparison scores assigned to
+     * each integer score bucket from 0 through 2000.
+     *
+     * @param genuine histogram containing scores from comparisons
+     *                between impressions of the same finger
+     * @param impostor histogram containing scores from comparisons
+     *                 between different fingers
+     */
     public record Histograms(long[] genuine, long[] impostor) {
     }
 
+    /**
+     * Compares every unique pair of loaded fingerprint templates and
+     * calculates separate score histograms for genuine and impostor pairs.
+     * <p>
+     * Comparisons are distributed across multiple worker threads based
+     * on the number of available processors. Genuine comparisons are
+     * identified using the stored fingerprint identity values, while
+     * comparisons between different identities are classified as impostor.
+     * <p>
+     * Matching scores are converted to integer buckets and scores above
+     * the maximum bucket are clamped to the final bucket. Local histograms
+     * are maintained by each worker thread and combined after all
+     * comparisons are completed.
+     *
+     * @return a {@code Histograms} record containing genuine and impostor
+     *         matching score distributions
+     * @throws Exception if a worker thread encounters an error during
+     *                   fingerprint matching or execution
+     */
     public Histograms computeScoreHistograms() throws Exception {
         int n = templates.length;
         int threads = Runtime.getRuntime().availableProcessors();
@@ -116,6 +186,22 @@ public class FingerprintEvaluator {
         return new Histograms(gen, imp);
     }
 
+    /**
+     * Calculates and prints a confusion matrix for a specified matching
+     * score threshold.
+     * <p>
+     * A comparison is classified as a match when its score is greater
+     * than or equal to the threshold. Genuine and impostor comparisons
+     * are used to calculate true positives, false negatives, false
+     * positives, and true negatives.
+     * <p>
+     * The method also reports the False Match Rate (FMR), False Non-Match
+     * Rate (FNMR), and True Positive Rate (TPR).
+     *
+     * @param h the genuine and impostor score histograms
+     * @param threshold the minimum matching score required to classify
+     *                  a comparison as a match
+     */
     public static void printConfusionMatrix(Histograms h, int threshold) {
         long tp = 0, fn = 0, fp = 0, tn = 0;
         for (int b = 0; b < BUCKETS; b++) {
@@ -131,26 +217,28 @@ public class FingerprintEvaluator {
         double fnmr = fn / (double) (fn + tp);   // false non-match rate
 
         System.out.printf("%nThreshold = %d (match if score >= threshold)%n", threshold);
-
         System.out.println("+----------------------+------------------+---------------------+");
-        System.out.printf("| %-20s | %16s | %19s |%n",
-                "", "Predicted match", "Predicted non-match");
+        System.out.printf("| %-20s | %16s | %19s |%n", "", "Predicted match", "Predicted non-match");
         System.out.println("+----------------------+------------------+---------------------+");
-
-        System.out.printf("| %-20s | %,16d | %,19d |%n",
-                "Actual genuine", tp, fn);
-
-        System.out.printf("| %-20s | %,16d | %,19d |%n",
-                "Actual impostor", fp, tn);
-
+        System.out.printf("| %-20s | %,16d | %,19d |%n", "Actual genuine", tp, fn);
+        System.out.printf("| %-20s | %,16d | %,19d |%n", "Actual impostor", fp, tn);
         System.out.println("+----------------------+------------------+---------------------+");
-
-        System.out.printf("FMR  = %.4f%%  |  FNMR = %.4f%%  |  TPR = %.4f%%%n",
-                fmr * 100, fnmr * 100, (1 - fnmr) * 100);
+        System.out.printf("FMR  = %.4f%%  |  FNMR = %.4f%%  |  TPR = %.4f%%%n", fmr * 100, fnmr * 100, (1 - fnmr) * 100);
     }
 
     /**
-     * Sweeps thresholds and reports where FMR ~= FNMR.
+     * Estimates the Equal Error Rate (EER) by evaluating the genuine
+     * and impostor score distributions across all possible thresholds.
+     * <p>
+     * EER represents the approximate operating point where the False
+     * Match Rate (FMR) and False Non-Match Rate (FNMR) are equal.
+     * The method selects the threshold that produces the smallest
+     * absolute difference between the two rates.
+     * <p>
+     * The estimated EER and its corresponding threshold are printed
+     * to the console.
+     *
+     * @param h the genuine and impostor score histograms used for evaluation
      */
     public static void printEer(Histograms h) {
         long totalG = Arrays.stream(h.genuine()).sum();
@@ -175,6 +263,18 @@ public class FingerprintEvaluator {
         System.out.printf("EER ≈ %.4f%% at threshold %d%n", eer * 100, eerT);
     }
 
+    /**
+     * Saves genuine and impostor score histograms to a CSV file.
+     * <p>
+     * The output contains three columns: score, genuine, and impostor.
+     * Only score buckets containing at least one comparison are written.
+     * Parent directories are created automatically if they do not exist.
+     *
+     * @param h the genuine and impostor score histograms to export
+     * @param file the destination of the CSV file path
+     * @throws IOException if an I/O error occurs while creating directories
+     *                     or writing the CSV file
+     */
     static void saveHistograms(Histograms h, Path file) throws IOException {
         Files.createDirectories(file.toAbsolutePath().getParent());
         try (BufferedWriter w = Files.newBufferedWriter(file)) {
@@ -185,12 +285,26 @@ public class FingerprintEvaluator {
         }
     }
 
+    /**
+     * Loads database configuration, evaluates fingerprint matching
+     * performance for the selected dataset, and exports the resulting
+     * score histograms.
+     * <p>
+     * The dataset name can be provided as the first command-line argument.
+     * If no argument is provided, {@code CASIA-FingerprintV5} is used.
+     * <p>
+     * After computing the score histograms, the method estimates the EER,
+     * prints confusion matrices for several matching thresholds, and
+     * saves the histograms to a CSV file in the "results" directory.
+     *
+     * @param args optional command-line arguments specifying the dataset name
+     * @throws Exception if database access, fingerprint matching, or
+     *                   file operations fail
+     */
     static void main(String[] args) throws Exception {
         DatabaseConfig db = DatabaseConfig.fromEnvironment();
 
-        String dataset = args.length > 0
-                ? args[0]
-                : "CASIA-FingerprintV5";
+        String dataset = args.length > 0 ? args[0] : "CASIA-FingerprintV5";
 
         var eval = new FingerprintEvaluator(
                 db.jdbcUrl(),

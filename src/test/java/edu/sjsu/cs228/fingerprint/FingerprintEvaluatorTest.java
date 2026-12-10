@@ -18,16 +18,9 @@ class FingerprintEvaluatorTest {
 
     private static final String DATASET_PREFIX = "Synthetic-";
 
-    private static final Dotenv DOTENV = Dotenv.configure()
-            .ignoreIfMissing()
-            .load();
+    private static final Dotenv DOTENV = Dotenv.configure().ignoreIfMissing().load();
 
-    private static List<String> getDatasets(
-            String jdbcUrl,
-            String user,
-            String password
-    ) throws Exception {
-
+    private static List<String> getDatasets(String jdbcUrl, String user, String password) throws Exception {
         String sql = """
                 SELECT DISTINCT dataset
                 FROM fingerprints
@@ -35,8 +28,7 @@ class FingerprintEvaluatorTest {
                 ORDER BY dataset
                 """;
 
-        try (Connection conn =
-                     DriverManager.getConnection(jdbcUrl, user, password);
+        try (Connection conn = DriverManager.getConnection(jdbcUrl, user, password);
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, DATASET_PREFIX + "%");
@@ -55,18 +47,15 @@ class FingerprintEvaluatorTest {
 
     @Test
     void testFingerprintEvaluation() throws Exception {
-
         String host = env("DB_HOST", "localhost");
         String port = env("DB_PORT", "5432");
         String database = env("DB_NAME", "fingerprints");
         String user = env("DB_USER", "postgres");
         String password = env("DB_PASSWORD", "postgres");
 
-        String jdbcUrl =
-                "jdbc:postgresql://" + host + ":" + port + "/" + database;
+        String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + database;
 
-        List<String> datasets =
-                getDatasets(jdbcUrl, user, password);
+        List<String> datasets = getDatasets(jdbcUrl, user, password);
 
         assertFalse(datasets.isEmpty(), "No synthetic datasets found.");
 
@@ -74,13 +63,9 @@ class FingerprintEvaluatorTest {
 
             System.out.println("\nEvaluating dataset: " + dataset);
 
-            FingerprintEvaluator evaluator =
-                    new FingerprintEvaluator(
-                            jdbcUrl, user, password, dataset
-                    );
+            FingerprintEvaluator evaluator = new FingerprintEvaluator(jdbcUrl, user, password, dataset);
 
-            FingerprintEvaluator.Histograms histograms =
-                    evaluator.computeScoreHistograms();
+            FingerprintEvaluator.Histograms histograms = evaluator.computeScoreHistograms();
 
             assertNotNull(histograms);
             assertNotNull(histograms.genuine());
@@ -89,17 +74,13 @@ class FingerprintEvaluatorTest {
             assertEquals(2001, histograms.genuine().length);
             assertEquals(2001, histograms.impostor().length);
 
-            long genuinePairs =
-                    Arrays.stream(histograms.genuine()).sum();
+            long genuinePairs = Arrays.stream(histograms.genuine()).sum();
 
-            long impostorPairs =
-                    Arrays.stream(histograms.impostor()).sum();
+            long impostorPairs = Arrays.stream(histograms.impostor()).sum();
 
-            assertTrue(genuinePairs > 0,
-                    "No genuine comparisons for " + dataset);
+            assertTrue(genuinePairs > 0, "No genuine comparisons for " + dataset);
 
-            assertTrue(impostorPairs > 0,
-                    "No impostor comparisons for " + dataset);
+            assertTrue(impostorPairs > 0, "No impostor comparisons for " + dataset);
 
             long totalPairs = genuinePairs + impostorPairs;
 
